@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pt
+*.pth
+.DS_Store
+node_modules/
+*.log
+.venv/
+venv/
+.idea/
+.vscode/
+*.swp
+Screenshot_*.png

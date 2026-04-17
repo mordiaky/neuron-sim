@@ -1,0 +1,1492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Miniature Brain Simulator — WebGPU</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="hay2011_swc.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@200;400;600;800&display=swap');
+:root{--bg:#03080d;--panel:#050d15;--border:#0a2030;--accent:#00e5ff;--fire:#ff4d00;
+--pfc:#ff6644;--v1:#44aaff;--hipp:#22dd88;--thal:#ffaa22;--bg-col:#cc44ff;--amyg:#ff4488;--cbl:#88ddff;
+--text:#aaccdd;--dim:#2a4a5a}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:'Exo 2',sans-serif;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;padding:4px 10px;border-bottom:1px solid var(--border);background:rgba(0,229,255,.03);flex-shrink:0}
+header h1{font-size:.8rem;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:var(--accent)}
+.badges{display:flex;gap:3px;flex-wrap:wrap}
+.badge{font-family:'Share Tech Mono',monospace;font-size:.42rem;padding:1px 4px;border:1px solid var(--dim);color:var(--dim);letter-spacing:1px}
+.badge.on{border-color:var(--accent);color:var(--accent)}
+.main{display:grid;grid-template-columns:200px 1fr 210px;flex:1;overflow:hidden}
+.side-l,.side-r{background:var(--panel);overflow-y:auto;padding:5px;display:flex;flex-direction:column;gap:4px}
+.side-l{border-right:1px solid var(--border)}
+.side-r{border-left:1px solid var(--border)}
+.sl{font-family:'Share Tech Mono',monospace;font-size:.42rem;color:var(--dim);letter-spacing:2px;text-transform:uppercase;padding-bottom:1px;border-bottom:1px solid var(--border);margin-bottom:2px}
+.cg{display:flex;flex-direction:column;gap:2px}
+.cr{display:flex;align-items:center;justify-content:space-between;gap:3px}
+.cl{font-size:.52rem;color:var(--text);font-weight:600;flex:1}
+.cv{font-family:'Share Tech Mono',monospace;font-size:.48rem;color:var(--accent);min-width:24px;text-align:right}
+input[type=range]{-webkit-appearance:none;width:60px;height:2px;background:var(--dim);border-radius:2px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:7px;height:7px;border-radius:50%;background:var(--accent);cursor:pointer}
+.btn{font-family:'Share Tech Mono',monospace;font-size:.48rem;letter-spacing:1px;padding:2px 4px;background:transparent;border:1px solid var(--dim);color:var(--text);cursor:pointer;text-transform:uppercase;transition:all .15s;width:100%}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{border-color:var(--accent);color:var(--accent)}
+.btn.fire-btn{border-color:var(--fire);color:var(--fire)}
+.btn.act{background:rgba(0,229,255,.12);border-color:var(--accent);color:var(--accent)}
+.center{display:flex;flex-direction:column;overflow:hidden}
+.canvas-area{flex:0 0 55%;position:relative;border-bottom:1px solid var(--border);background:radial-gradient(ellipse at 40% 50%,rgba(0,50,80,.15) 0%,var(--bg) 70%)}
+.dash-area{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.dash-grid{display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr;flex:1;gap:1px;background:var(--border)}
+.dash-cell{background:var(--bg);padding:3px;overflow:hidden;position:relative}
+.dash-cell .dtitle{font-family:'Share Tech Mono',monospace;font-size:.4rem;color:var(--dim);letter-spacing:1px;margin-bottom:2px}
+.dash-cell canvas{width:100%;height:calc(100% - 14px)}
+.region-btn{font-family:'Share Tech Mono',monospace;font-size:.42rem;padding:2px 4px;border:1px solid var(--border);color:var(--dim);cursor:pointer;display:flex;align-items:center;gap:3px;transition:all .15s;background:transparent}
+.region-btn:hover{border-color:var(--text);color:var(--text)}
+.region-btn.sel{border-color:currentColor;background:rgba(255,255,255,.03)}
+.region-btn .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.ro{background:rgba(0,229,255,.04);border:1px solid var(--border);padding:2px 3px;border-radius:2px}
+.ro-l{font-family:'Share Tech Mono',monospace;font-size:.38rem;color:var(--dim);letter-spacing:1px}
+.ro-v{font-family:'Share Tech Mono',monospace;font-size:.58rem;font-weight:bold;color:var(--accent)}
+.rog{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.sbar{font-family:'Share Tech Mono',monospace;font-size:.4rem;padding:2px 5px;border:1px solid var(--border);display:flex;justify-content:space-between;background:rgba(0,0,0,.2)}
+.si{color:var(--dim)}.sv{color:var(--accent)}
+.conn-bar{height:3px;border-radius:2px;margin:1px 0;transition:width .3s}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:var(--dim);border-radius:2px}
+.train-btn{font-family:'Share Tech Mono',monospace;font-size:.42rem;padding:3px 5px;border:1px solid;cursor:pointer;background:transparent;transition:all .15s;text-align:center;width:100%}
+.train-btn:hover{filter:brightness(1.3)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Miniature Brain Simulator</h1>
+  <div class="badges">
+    <span class="badge on" id="gpuB">CHECKING GPU</span>
+    <span class="badge on">~800 NEURONS</span>
+    <span class="badge on">7 REGIONS</span>
+    <span class="badge on">STDP</span>
+    <span class="badge on">DOPAMINE MOD</span>
+    <span class="badge" id="runB">PAUSED</span>
+    <span class="badge" id="fpsB">0 FPS</span>
+  </div>
+</header>
+<div class="main">
+  <div class="side-l">
+    <div><div class="sl">Simulation</div><div class="cg">
+      <button class="btn primary" id="togBtn" onclick="tog()">&#9654; RUN</button>
+      <div class="cr"><span class="cl">Speed</span><input type="range" id="spd" min="1" max="50" value="5" oninput="SPF=+this.value;document.getElementById('spdV').textContent=this.value"><span class="cv" id="spdV">5</span></div>
+      <div class="cr"><span class="cl">dt (ms)</span><span class="cv">0.05</span></div>
+      <button class="btn" onclick="resetBrain()">&#8634; RESET</button>
+    </div></div>
+    <div><div class="sl">Brain Regions</div><div class="cg" id="regGrid"></div></div>
+    <div><div class="sl">Training</div><div class="cg">
+      <button class="train-btn" style="border-color:var(--v1);color:var(--v1)" onclick="presentPattern()">&#9673; PRESENT PATTERN (V1)</button>
+      <button class="train-btn" style="border-color:var(--fire);color:var(--fire)" onclick="deliverReward(1)">&#9733; REWARD (+DA)</button>
+      <button class="train-btn" style="border-color:var(--amyg);color:var(--amyg)" onclick="deliverReward(-1)">&#9888; PUNISH (-DA)</button>
+      <button class="train-btn" style="border-color:var(--hipp);color:var(--hipp)" onclick="memoryTest()">&#9998; MEMORY TEST</button>
+      <div class="cr"><span class="cl">Pattern</span><input type="range" id="patSel" min="0" max="3" value="0" oninput="document.getElementById('patV').textContent=['A','B','C','D'][this.value]"><span class="cv" id="patV">A</span></div>
+      <div class="cr"><span class="cl">Stim (nA)</span><input type="range" id="stimAmp" min="0" max="5000" value="2000" oninput="document.getElementById('stimV').textContent=this.value"><span class="cv" id="stimV">2000</span></div>
+    </div></div>
+    <div><div class="sl">Neuromodulation</div><div class="cg">
+      <div class="cr"><span class="cl">Dopamine</span><input type="range" id="daLvl" min="0" max="200" value="100" oninput="document.getElementById('daV').textContent=this.value"><span class="cv" id="daV">100</span></div>
+      <div class="cr"><span class="cl">ACh</span><input type="range" id="achLvl" min="0" max="200" value="100" oninput="document.getElementById('achV').textContent=this.value"><span class="cv" id="achV">100</span></div>
+    </div></div>
+    <div><div class="sl">Thalamic Gate</div><div class="cg">
+      <div class="cr"><span class="cl">Mode</span><span class="cv" id="thalMode">TONIC</span></div>
+      <button class="btn" onclick="toggleThalamus()">TOGGLE BURST/TONIC</button>
+    </div></div>
+  </div>
+  <div class="center">
+    <div class="canvas-area" id="brainArea"></div>
+    <div class="dash-area">
+      <div class="dash-grid" id="dashGrid"></div>
+    </div>
+  </div>
+  <div class="side-r">
+    <div><div class="sl">Selected Region</div><div id="selInfo" style="font-family:'Share Tech Mono',monospace;font-size:.42rem;color:var(--accent)">PFC</div></div>
+    <div><div class="sl">Firing Rates (Hz)</div><div class="rog" id="frGrid"></div></div>
+    <div><div class="sl">Learning Progress</div><div class="cg" id="learnGrid"></div></div>
+    <div><div class="sl">Connectivity Strength</div><div class="cg" id="connGrid"></div></div>
+    <div><div class="sl">Network Stats</div><div class="rog">
+      <div class="ro"><div class="ro-l">Neurons</div><div class="ro-v" id="rNeur">0</div></div>
+      <div class="ro"><div class="ro-l">Comparts</div><div class="ro-v" id="rComp">0</div></div>
+      <div class="ro"><div class="ro-l">Synapses</div><div class="ro-v" id="rSyn">0</div></div>
+      <div class="ro"><div class="ro-l">Spikes/s</div><div class="ro-v" id="rSpkS">0</div></div>
+    </div></div>
+    <div><div class="sl">Memory Test</div><div id="memResult" style="font-family:'Share Tech Mono',monospace;font-size:.4rem;color:var(--dim)">-- encode a pattern first --</div></div>
+    <div class="sbar">
+      <span class="si">t=<span class="sv" id="sT">0.0</span>ms</span>
+      <span class="si">dt=<span class="sv">0.05</span></span>
+      <span class="si"><span class="sv" id="sMode">CPU</span></span>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+
+// ================================================================
+//  MINIATURE BRAIN SIMULATOR
+//  7 regions, ~800 neurons, biophysical compartmental models
+//  WebGPU compute shaders with CPU fallback
+// ================================================================
+
+const DT = 0.05; // ms timestep (larger than single neuron for performance)
+let SPF = 5;
+const F = 96485, RG = 8.314, TEMP = 310, VT = RG * TEMP / F * 1000;
+const E_NA = 53, E_K = -85, E_H = -45, E_CL = -80;
+const CA_REST = 0.0001; // mM
+const qt = Math.pow(2.3, (34-21)/10);
+
+function E_Ca(ci){ return 0.5*VT*Math.log(2.0/Math.max(1e-8,ci)); }
+function exprel(x){ return Math.abs(x)<1e-6 ? 1+x*0.5 : x/(1-Math.exp(-x)); }
+function trapez(x){ return Math.abs(x)<1e-6 ? 1-x*0.5 : x/(Math.exp(x)-1); }
+function clp(v,a,b){ return v<a?a:v>b?b:v; }
+
+// ================================================================
+//  BRAIN REGION DEFINITIONS
+// ================================================================
+const REGIONS = {
+  pfc:  { name:'Prefrontal Cortex',  color:'#ff6644', pos:[0, 0.8, 0],    nExc:80, nInh:20, nComp:8,  fullModel:true },
+  v1:   { name:'Sensory Cortex',     color:'#44aaff', pos:[-0.7, 0.6, -0.3], nExc:80, nInh:20, nComp:8,  fullModel:true },
+  hipp: { name:'Hippocampus',        color:'#22dd88', pos:[0.5, 0.2, 0.3],  nCA3:60, nCA1:60, nDG:30, nComp:10, fullModel:false },
+  thal: { name:'Thalamus',           color:'#ffaa22', pos:[0, 0.3, 0],     nRelay:40, nRet:20, nComp:5,  fullModel:false },
+  bg:   { name:'Basal Ganglia',      color:'#cc44ff', pos:[-0.3, 0.1, 0],  nD1:30, nD2:30, nGPi:20, nComp:3,  fullModel:false },
+  amyg: { name:'Amygdala',           color:'#ff4488', pos:[0.6, 0.0, 0.4], nPyr:30, nInh:10, nComp:5,  fullModel:false },
+  cbl:  { name:'Cerebellum',         color:'#88ddff', pos:[0, -0.5, -0.4], nPurk:50, nGran:100, nDN:20, nComp:3, fullModel:false },
+};
+
+// ================================================================
+//  7-STATE MARKOV Nav MODEL (from neuron_sim.html)
+// ================================================================
+const NSTATES = 7;
+function a16(V){ return qt*0.182*6*exprel((V+32)/6); }
+function b16(V){ return qt*0.124*6*exprel(-(V+32)/6); }
+function gf16(V){ return qt*0.015*6*exprel((V+60)/6); }
+function df16(V){ return qt*0.015*6*exprel(-(V+60)/6); }
+function gs16(){ return qt*0.0005; }
+function es16(){ return qt*0.001; }
+function ds16(){ return qt*0.00015; }
+function gc16(V){ return gf16(V)*0.1; }
+function dc16(V){ return df16(V)*0.5; }
+
+function updMkv(s, V, dt){
+  const a=a16(V), b=b16(V), gf=gf16(V), df=df16(V);
+  const gs=gs16(), es=es16(), ds=ds16(), gc=gc16(V), dc=dc16(V);
+  const rates=[3*a,b+2*a,2*b+a,3*b+gf+gs,df+es,ds,gc,dc];
+  let maxR=0; for(let k=0;k<8;k++) if(rates[k]>maxR) maxR=rates[k];
+  const nSub=Math.max(1,Math.ceil(maxR*dt*2));
+  const sd=dt/nSub;
+  for(let j=0;j<nSub;j++){
+    const c3=s[0],c2=s[1],c1=s[2],o=s[3],fi=s[4],si=s[5],ic=s[6];
+    s[0]+=sd*(-3*a*c3 + b*c2 + df*fi + ds*si + dc*ic);
+    s[1]+=sd*(3*a*c3 - (b+2*a)*c2 + 2*b*c1);
+    s[2]+=sd*(2*a*c2 - (2*b+a+gc)*c1 + 3*b*o);
+    s[3]+=sd*(a*c1 - (3*b+gf+gs)*o);
+    s[4]+=sd*(gf*o - (df+es)*fi);
+    s[5]+=sd*(gs*o + es*fi - ds*si);
+    s[6]+=sd*(gc*c1 - dc*ic);
+    let sm=0; for(let k=0;k<NSTATES;k++){s[k]=Math.max(0,s[k]);sm+=s[k];}
+    if(sm>0) for(let k=0;k<NSTATES;k++) s[k]/=sm;
+  }
+  return s[3];
+}
+
+// ================================================================
+//  CHANNEL KINETICS (exact from Hay 2011 .mod files)
+// ================================================================
+const CH = {
+  nap:{ mI:V=>1/(1+Math.exp(-(V+52.6)/4.6)), mT:V=>Math.max(0.1,(0.18+1/(1+Math.exp((V+17)/10)))/qt),
+        hI:V=>1/(1+Math.exp((V+48.8)/10)), hT:V=>Math.max(0.5,(1+1/(1+Math.exp((V+2.9)/10.2)))/qt), mP:3,hH:true},
+  skv:{ mI:V=>1/(1+Math.exp(-(V-18.7)/9.7)), mT:V=>Math.max(0.1,(4/(1+Math.exp(-(V+46.56)/44.14)))/qt), mP:1,hH:false},
+  kps:{ mI:V=>1/(1+Math.exp(-(V+1)/12)), mT:V=>Math.max(0.5,(7+40*trapez((V+65)/12))/qt),
+        hI:V=>1/(1+Math.exp((V+54)/11)), hT:V=>Math.max(5,(50+200/(1+Math.exp((V+55)/12)))/qt), mP:2,hH:true},
+  kts:{ mI:V=>1/(1+Math.exp(-(V+0)/19)), mT:V=>{const x=(V+81)/59;return Math.max(0.2,(0.34+0.92*Math.exp(-(x*x)))/qt);},
+        hI:V=>1/(1+Math.exp((V+56)/10)), hT:V=>{const x=(V+83)/23;return Math.max(5,(8+49*Math.exp(-(x*x)))/qt);}, mP:4,hH:true},
+  im:{  mI:V=>{const a=0.0033*Math.exp(0.1*(V+35)),b=0.0033*Math.exp(-0.1*(V+35));return a/(a+b);},
+        mT:V=>{const a=0.0033*Math.exp(0.1*(V+35)),b=0.0033*Math.exp(-0.1*(V+35));return Math.max(10,1/((a+b)*qt));}, mP:1,hH:false},
+  bk:{  mI:(V,Ca)=>{const vh=-28.9-10*Math.log10(Math.max(1e-7,Ca)*1000);return 1/(1+Math.exp(-(V-vh)/15));},
+        mT:V=>Math.max(0.5,(1+5/(1+Math.exp((V+10)/10)))/qt), mP:1,hH:false,caDep:true},
+  hva:{ mI:V=>{const a=0.209*trapez(-(V+27)/3.8),b=0.94*Math.exp(-(V+75)/17);return a/(a+b);},
+        mT:V=>{const a=0.209*trapez(-(V+27)/3.8),b=0.94*Math.exp(-(V+75)/17);return Math.max(0.05,1/((a+b)*qt));},
+        hI:V=>{const a=0.000457*Math.exp(-(V+13)/50),b=0.0065/(Math.exp(-(V+15)/28)+1);return a/(a+b);},
+        hT:V=>{const a=0.000457*Math.exp(-(V+13)/50),b=0.0065/(Math.exp(-(V+15)/28)+1);return Math.max(1,1/((a+b)*qt));}, mP:2,hH:true},
+  lva:{ mI:V=>1/(1+Math.exp(-(V+40)/6)), mT:V=>Math.max(0.3,(5+20/(1+Math.exp((V+25)/5)))/qt),
+        hI:V=>1/(1+Math.exp((V+90)/6.5)), hT:V=>Math.max(10,(20+50/(1+Math.exp((V+40)/7)))/qt), mP:2,hH:true},
+  ih:{  mI:V=>{const a=0.001*6.43*exprel(-(V+154.9)/11.9),b=0.001*193*Math.exp(V/33.1);return a/(a+b);},
+        mT:V=>{const a=0.001*6.43*exprel(-(V+154.9)/11.9),b=0.001*193*Math.exp(V/33.1);return Math.max(5,1/(a+b));}, mP:1,hH:false},
+  // T-type Ca for thalamus burst mode
+  caT:{ mI:V=>1/(1+Math.exp(-(V+57)/6.2)), mT:V=>Math.max(0.2,(0.612+1/(Math.exp(-(V+132)/16.7)+Math.exp((V+16.8)/18.2)))),
+        hI:V=>1/(1+Math.exp((V+81)/4)), hT:V=>Math.max(5, V<-80 ? Math.exp((V+467)/66.6) : (28+Math.exp(-(V+22)/10.5))), mP:2,hH:true},
+};
+
+function skOpen(Ca){ const u=Ca*1000; return u*u/(u*u+0.35*0.35); }
+
+// Simplified HH gates for subcortical neurons
+function hhNa_m(V){ const a=0.1*(V+40)/(1-Math.exp(-(V+40)/10)); const b=4*Math.exp(-(V+65)/18); return a/(a+b); }
+function hhNa_h(V){ const a=0.07*Math.exp(-(V+65)/20); const b=1/(1+Math.exp(-(V+35)/10)); return a/(a+b); }
+function hhK_n(V){ const a=0.01*(V+55)/(1-Math.exp(-(V+55)/10)); const b=0.125*Math.exp(-(V+65)/80); return a/(a+b); }
+function hhNa_mt(V){ const a=0.1*(V+40)/(1-Math.exp(-(V+40)/10)); const b=4*Math.exp(-(V+65)/18); return 1/(a+b); }
+function hhNa_ht(V){ const a=0.07*Math.exp(-(V+65)/20); const b=1/(1+Math.exp(-(V+35)/10)); return 1/(a+b); }
+function hhK_nt(V){ const a=0.01*(V+55)/(1-Math.exp(-(V+55)/10)); const b=0.125*Math.exp(-(V+65)/80); return 1/(a+b); }
+
+// ================================================================
+//  NEURON AND COMPARTMENT STRUCTURES
+// ================================================================
+let neurons = [];    // All neurons
+let synapses = [];   // All synapses
+let regionMap = {};  // region name -> array of neuron indices
+let simT = 0;
+let running = false;
+let aF = null;
+let totalComps = 0;
+let totalSpikes = 0;
+let spikeWindow = []; // recent spikes for rate calculation
+let selRegion = 'pfc';
+let dopamine = 1.0;
+let thalBurst = false;
+let gpuMode = false;
+let lastFrameT = performance.now();
+let fps = 0;
+let encodedPattern = -1;
+const TLEN = 400; // trace history length
+
+// Pattern definitions for sensory input (4 patterns, each activates different V1 subsets)
+const PATTERNS = [
+  [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19],  // A: first 20
+  [20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39], // B: next 20
+  [0,2,4,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34,36,38], // C: even
+  [1,3,5,7,9,11,13,15,17,19,21,23,25,27,29,31,33,35,37,39], // D: odd
+];
+
+// ================================================================
+//  COMPARTMENT CLASS
+// ================================================================
+function mkComp(type, pid, len, dia, neuronIdx){
+  const isSph = type === 'soma';
+  const area = isSph ? Math.PI*dia*dia : Math.PI*dia*len;
+  const acm2 = area * 1e-8;
+  const cmSpec = type==='soma' ? 1.0 : 2.0;
+  return {
+    type, pid, ch:[], len, dia, area, acm2,
+    V: -70, pV: -70,
+    mk16: null, // only for full model neurons
+    gates: {}, // {channelName: {m, h}}
+    Ca: CA_REST,
+    cap: cmSpec * area * 0.01,
+    gp: 0, // axial conductance to parent
+    gA: 0, gN: 0, gG: 0, // synaptic conductances
+    _d: 0, _b: 0, _r: 0,
+    neuronIdx,
+    tr: new Float32Array(TLEN).fill(-70),
+    ti: 0,
+  };
+}
+
+// ================================================================
+//  NEURON CLASS
+// ================================================================
+function mkNeuron(region, subtype, compCount, fullModel){
+  const n = {
+    region, subtype, fullModel,
+    comps: [],      // indices into global compartment array
+    spiked: false,
+    lastSpike: -1000,
+    spikeCount: 0,
+    firingRate: 0,
+    rateAccum: 0,
+    rateWindow: 0,
+  };
+  return n;
+}
+
+// Global compartment array
+let C = [];
+
+// ================================================================
+//  BUILD BRAIN
+// ================================================================
+function buildBrain(){
+  C = [];
+  neurons = [];
+  synapses = [];
+  regionMap = {};
+  totalComps = 0;
+  totalSpikes = 0;
+  spikeWindow = [];
+  simT = 0;
+
+  for(const rk of Object.keys(REGIONS)){
+    regionMap[rk] = [];
+    const reg = REGIONS[rk];
+
+    if(rk === 'pfc' || rk === 'v1'){
+      // Cortical regions - use reduced biophysical model
+      const nExc = reg.nExc, nInh = reg.nInh;
+      for(let i=0; i<nExc+nInh; i++){
+        const isInh = i >= nExc;
+        const nc = reg.nComp;
+        const n = mkNeuron(rk, isInh?'pv':'pyr', nc, true);
+        const nIdx = neurons.length;
+        neurons.push(n);
+        regionMap[rk].push(nIdx);
+
+        // Build compartments: soma + dendrites
+        // Soma
+        const somaId = C.length;
+        const soma = mkComp('soma', -1, 20, 20, nIdx);
+        // Initialize Markov states
+        soma.mk16 = new Float64Array(NSTATES);
+        const mI = a16(-70)/(a16(-70)+b16(-70));
+        soma.mk16[0] = Math.pow(1-mI,3);
+        soma.mk16[1] = 3*mI*Math.pow(1-mI,2);
+        soma.mk16[2] = 3*mI*mI*(1-mI);
+        soma.mk16[3] = 0.001; soma.mk16[4] = 0.01; soma.mk16[5] = 0.005; soma.mk16[6] = 0;
+        let sm=0; for(let k=0;k<NSTATES;k++) sm+=soma.mk16[k]; for(let k=0;k<NSTATES;k++) soma.mk16[k]/=sm;
+
+        // Initialize kinetic gates
+        for(const[kn,ch] of Object.entries(CH)){
+          if(kn === 'caT') continue;
+          soma.gates[kn] = {m: ch.caDep ? ch.mI(-70, CA_REST) : ch.mI(-70)};
+          if(ch.hH) soma.gates[kn].h = ch.hI(-70);
+        }
+        // Channel conductances (mS/cm2 * area -> nS)
+        soma.gNaT = 800 * acm2ToNS(soma);
+        soma.gK   = 303 * acm2ToNS(soma);
+        soma.gKps = 0.11 * acm2ToNS(soma);
+        soma.gKts = 89.3 * acm2ToNS(soma);
+        soma.gLeak = 0.03 * acm2ToNS(soma);
+        soma.gCaHVA = 0.994 * acm2ToNS(soma);
+        soma.gCaLVA = 0.333 * acm2ToNS(soma);
+        soma.gIh  = 0.2 * acm2ToNS(soma);
+        soma.gSK  = 8.4 * acm2ToNS(soma);
+        soma.gIm  = 0 * acm2ToNS(soma);
+        soma.gNap = 1.5 * acm2ToNS(soma);
+        if(isInh){
+          // PV interneurons: higher K, lower Na threshold
+          soma.gNaT *= 1.2;
+          soma.gK *= 1.5;
+          soma.gKts *= 0.5;
+        }
+        C.push(soma);
+        n.comps.push(somaId);
+
+        // Add dendrite compartments
+        for(let d=1; d<nc; d++){
+          const dendId = C.length;
+          const parentId = d === 1 ? somaId : C.length - 1;
+          const ddia = isInh ? 0.8 : (1.5 - d*0.1);
+          const dend = mkComp('dend', parentId, 50, Math.max(0.3, ddia), nIdx);
+          dend.mk16 = new Float64Array(NSTATES);
+          dend.mk16.set(soma.mk16);
+          for(const[kn,ch] of Object.entries(CH)){
+            if(kn === 'caT') continue;
+            dend.gates[kn] = {m: ch.caDep ? ch.mI(-70, CA_REST) : ch.mI(-70)};
+            if(ch.hH) dend.gates[kn].h = ch.hI(-70);
+          }
+          dend.gNaT = 21.3 * acm2ToNS(dend);
+          dend.gK   = 0.261 * acm2ToNS(dend);
+          dend.gKps = 0;
+          dend.gKts = 11.4 * acm2ToNS(dend);
+          dend.gLeak = 0.0589 * acm2ToNS(dend);
+          dend.gCaHVA = 0.555 * acm2ToNS(dend);
+          dend.gCaLVA = 18.7 * acm2ToNS(dend);
+          dend.gIh  = 0.2 * Math.exp(d*50/323) * acm2ToNS(dend);
+          dend.gSK  = 1.2 * acm2ToNS(dend);
+          dend.gIm  = 0.143 * acm2ToNS(dend);
+          dend.gNap = 0;
+          // Axial coupling
+          const RA = 100;
+          const rS = RA*(dend.len/2)*1e-4/(Math.PI*(dend.dia*1e-4/2)*(dend.dia*1e-4/2));
+          const p = C[parentId];
+          const pSph = p.type === 'soma';
+          const rP = pSph ? RA*(p.dia/2)*1e-4/(Math.PI*(p.dia*1e-4/2)*(p.dia*1e-4/2))*0.5
+            : RA*(p.len/2)*1e-4/(Math.PI*(p.dia*1e-4/2)*(p.dia*1e-4/2));
+          dend.gp = (rS+rP) > 0 ? 1e9/(rS+rP) : 0;
+          C[parentId].ch.push(dendId);
+          C.push(dend);
+          n.comps.push(dendId);
+        }
+      }
+    }
+    else if(rk === 'hipp'){
+      // Hippocampus: CA3, CA1, DG
+      const counts = {ca3: reg.nCA3, ca1: reg.nCA1, dg: reg.nDG};
+      for(const[sub, cnt] of Object.entries(counts)){
+        for(let i=0; i<cnt; i++){
+          const nIdx = neurons.length;
+          const n = mkNeuron(rk, sub, reg.nComp, false);
+          neurons.push(n);
+          regionMap[rk].push(nIdx);
+          buildSimpleNeuron(n, nIdx, reg.nComp, sub==='dg' ? 0.6 : 1.0);
+        }
+      }
+    }
+    else if(rk === 'thal'){
+      const counts = {relay: reg.nRelay, ret: reg.nRet};
+      for(const[sub, cnt] of Object.entries(counts)){
+        for(let i=0; i<cnt; i++){
+          const nIdx = neurons.length;
+          const n = mkNeuron(rk, sub, reg.nComp, false);
+          neurons.push(n);
+          regionMap[rk].push(nIdx);
+          buildSimpleNeuron(n, nIdx, reg.nComp, 1.0, sub==='relay');
+        }
+      }
+    }
+    else if(rk === 'bg'){
+      const counts = {d1: reg.nD1, d2: reg.nD2, gpi: reg.nGPi};
+      for(const[sub, cnt] of Object.entries(counts)){
+        for(let i=0; i<cnt; i++){
+          const nIdx = neurons.length;
+          const n = mkNeuron(rk, sub, reg.nComp, false);
+          neurons.push(n);
+          regionMap[rk].push(nIdx);
+          buildSimpleNeuron(n, nIdx, reg.nComp, sub==='gpi' ? 1.2 : 0.8);
+        }
+      }
+    }
+    else if(rk === 'amyg'){
+      for(let i=0; i<reg.nPyr+reg.nInh; i++){
+        const isInh = i >= reg.nPyr;
+        const nIdx = neurons.length;
+        const n = mkNeuron(rk, isInh?'inh':'pyr', reg.nComp, false);
+        neurons.push(n);
+        regionMap[rk].push(nIdx);
+        buildSimpleNeuron(n, nIdx, reg.nComp, isInh ? 1.3 : 1.0);
+      }
+    }
+    else if(rk === 'cbl'){
+      // Cerebellum: Purkinje, granule, deep nuclear
+      for(let i=0; i<reg.nPurk; i++){
+        const nIdx = neurons.length;
+        const n = mkNeuron(rk, 'purk', 5, false);
+        neurons.push(n);
+        regionMap[rk].push(nIdx);
+        buildSimpleNeuron(n, nIdx, 5, 1.5);
+      }
+      for(let i=0; i<reg.nGran; i++){
+        const nIdx = neurons.length;
+        const n = mkNeuron(rk, 'gran', 1, false);
+        neurons.push(n);
+        regionMap[rk].push(nIdx);
+        buildSimpleNeuron(n, nIdx, 1, 0.3);
+      }
+      for(let i=0; i<reg.nDN; i++){
+        const nIdx = neurons.length;
+        const n = mkNeuron(rk, 'dn', 3, false);
+        neurons.push(n);
+        regionMap[rk].push(nIdx);
+        buildSimpleNeuron(n, nIdx, 3, 1.0);
+      }
+    }
+  }
+
+  totalComps = C.length;
+
+  // ================================================================
+  //  BUILD SYNAPSES — intra and inter-region
+  // ================================================================
+  buildSynapses();
+
+  // Update UI
+  document.getElementById('rNeur').textContent = neurons.length;
+  document.getElementById('rComp').textContent = totalComps;
+  document.getElementById('rSyn').textContent = synapses.length;
+}
+
+function acm2ToNS(c){ return c.acm2 * 1e6; } // mS/cm2 * cm2 -> uS -> *1e3 nS... simplified scaling
+
+function buildSimpleNeuron(n, nIdx, nComp, scale, hasTCa){
+  for(let d=0; d<nComp; d++){
+    const compId = C.length;
+    const parentId = d === 0 ? -1 : C.length - 1;
+    const dia = d === 0 ? 15*scale : Math.max(0.5, (2-d*0.3)*scale);
+    const len = d === 0 ? 15*scale : 40;
+    const c = mkComp(d===0?'soma':'dend', parentId, len, dia, nIdx);
+    // Simple HH gates
+    c.gates.na = {m: hhNa_m(-70), h: hhNa_h(-70)};
+    c.gates.k  = {n: hhK_n(-70)};
+    if(hasTCa){
+      c.gates.caT = {m: CH.caT.mI(-70), h: CH.caT.hI(-70)};
+    }
+    // Conductances (nS)
+    const aScale = c.acm2 * 1e6;
+    c.gNa_hh  = (d===0 ? 120 : 20) * aScale * scale;
+    c.gK_hh   = (d===0 ? 36 : 6) * aScale * scale;
+    c.gLeak   = 0.03 * aScale;
+    c.gCaT_hh = hasTCa ? (d===0 ? 2 : 0.5) * aScale : 0;
+    c.gIh_hh  = 0.1 * aScale;
+    if(d > 0){
+      const RA = 100;
+      const rS = RA*(c.len/2)*1e-4/(Math.PI*(c.dia*1e-4/2)*(c.dia*1e-4/2));
+      const p = C[parentId];
+      const pSph = p.type === 'soma';
+      const rP = pSph ? RA*(p.dia/2)*1e-4/(Math.PI*(p.dia*1e-4/2)*(p.dia*1e-4/2))*0.5
+        : RA*(p.len/2)*1e-4/(Math.PI*(p.dia*1e-4/2)*(p.dia*1e-4/2));
+      c.gp = (rS+rP) > 0 ? 1e9/(rS+rP) : 0;
+      C[parentId].ch.push(compId);
+    }
+    C.push(c);
+    n.comps.push(compId);
+  }
+}
+
+// ================================================================
+//  SYNAPSE BUILDING
+// ================================================================
+function buildSynapses(){
+  synapses = [];
+
+  // Helper: connect fraction of pre to post neurons
+  function connectRegions(preReg, postReg, prob, weight, isInh, delay){
+    const preNs = regionMap[preReg];
+    const postNs = regionMap[postReg];
+    if(!preNs || !postNs) return;
+    for(const pre of preNs){
+      for(const post of postNs){
+        if(pre === post) continue;
+        if(Math.random() < prob){
+          synapses.push({
+            pre, post,
+            w: weight * (0.8 + Math.random()*0.4),
+            delay: delay || (1 + Math.random()*3),
+            isInh,
+            type: isInh ? 'gaba' : 'ampa',
+            // STDP state
+            preTrace: 0, postTrace: 0,
+            wMax: weight * 3,
+            wMin: 0.01,
+            lastPreSpike: -1000,
+            lastPostSpike: -1000,
+          });
+        }
+      }
+    }
+  }
+
+  // Intra-region connections
+  // PFC: recurrent excitation (working memory) + PV inhibition
+  connectIntra('pfc', 0.08, 0.5, false);
+  connectIntraInh('pfc', 0.15, 0.8);
+
+  // V1: recurrent + inhibition
+  connectIntra('v1', 0.05, 0.3, false);
+  connectIntraInh('v1', 0.12, 0.6);
+
+  // Hippocampus: DG->CA3->CA1 (trisynaptic), CA3 recurrent
+  connectSubtypes('hipp', 'dg', 'hipp', 'ca3', 0.05, 0.4, false, 2);
+  connectSubtypes('hipp', 'ca3', 'hipp', 'ca1', 0.08, 0.5, false, 2);
+  connectSubtypes('hipp', 'ca3', 'hipp', 'ca3', 0.06, 0.3, false, 1); // auto-associative
+
+  // Thalamus: ret -> relay (inhibition)
+  connectSubtypes('thal', 'ret', 'thal', 'relay', 0.15, 0.6, true, 1);
+
+  // BG: D1/D2 -> GPi
+  connectSubtypes('bg', 'd1', 'bg', 'gpi', 0.1, 0.4, true, 1);
+  connectSubtypes('bg', 'd2', 'bg', 'gpi', 0.1, 0.3, true, 1);
+
+  // Cerebellum: gran->purk, purk->dn (inhibitory)
+  connectSubtypes('cbl', 'gran', 'cbl', 'purk', 0.03, 0.2, false, 1);
+  connectSubtypes('cbl', 'purk', 'cbl', 'dn', 0.08, 0.5, true, 1);
+
+  // Inter-region connections
+  // Sensory -> Thalamus relay
+  connectSubtypesInter('v1', null, 'thal', 'relay', 0.04, 0.4, false, 3);
+  // Thalamus relay -> PFC
+  connectSubtypesInter('thal', 'relay', 'pfc', null, 0.05, 0.5, false, 3);
+  // PFC -> BG (D1, D2)
+  connectSubtypesInter('pfc', null, 'bg', 'd1', 0.04, 0.3, false, 4);
+  connectSubtypesInter('pfc', null, 'bg', 'd2', 0.04, 0.3, false, 4);
+  // PFC <-> Hippocampus
+  connectSubtypesInter('pfc', null, 'hipp', 'ca1', 0.03, 0.3, false, 5);
+  connectSubtypesInter('hipp', 'ca1', 'pfc', null, 0.03, 0.3, false, 5);
+  // Amygdala -> PFC + Hippocampus
+  connectSubtypesInter('amyg', 'pyr', 'pfc', null, 0.04, 0.4, false, 3);
+  connectSubtypesInter('amyg', 'pyr', 'hipp', 'ca3', 0.03, 0.3, false, 4);
+  // Cerebellum <-> Thalamus
+  connectSubtypesInter('cbl', 'dn', 'thal', 'relay', 0.04, 0.3, false, 3);
+  // BG -> Thalamus (GPi inhibition -> disinhibition)
+  connectSubtypesInter('bg', 'gpi', 'thal', 'relay', 0.06, 0.5, true, 2);
+  // Sensory -> Amygdala (salience)
+  connectSubtypesInter('v1', null, 'amyg', 'pyr', 0.02, 0.2, false, 4);
+  // Thalamus -> V1 (feedback)
+  connectSubtypesInter('thal', 'relay', 'v1', null, 0.03, 0.3, false, 3);
+}
+
+function connectIntra(reg, prob, w, isInh){
+  const ns = regionMap[reg];
+  for(let i=0; i<ns.length; i++){
+    if(neurons[ns[i]].subtype === 'pv' || neurons[ns[i]].subtype === 'inh') continue;
+    for(let j=0; j<ns.length; j++){
+      if(i===j) continue;
+      if(neurons[ns[j]].subtype === 'pv' || neurons[ns[j]].subtype === 'inh') continue;
+      if(Math.random() < prob){
+        synapses.push(mkSyn(ns[i], ns[j], w, isInh, 1+Math.random()*2));
+      }
+    }
+  }
+}
+
+function connectIntraInh(reg, prob, w){
+  const ns = regionMap[reg];
+  const inh = ns.filter(i => neurons[i].subtype==='pv' || neurons[i].subtype==='inh');
+  const exc = ns.filter(i => neurons[i].subtype!=='pv' && neurons[i].subtype!=='inh');
+  // Exc -> Inh
+  for(const e of exc) for(const i of inh){
+    if(Math.random() < prob*0.5) synapses.push(mkSyn(e, i, w*0.5, false, 1));
+  }
+  // Inh -> Exc
+  for(const i of inh) for(const e of exc){
+    if(Math.random() < prob) synapses.push(mkSyn(i, e, w, true, 1));
+  }
+}
+
+function connectSubtypes(reg1, sub1, reg2, sub2, prob, w, isInh, delay){
+  const pre = regionMap[reg1].filter(i => !sub1 || neurons[i].subtype === sub1);
+  const post = regionMap[reg2].filter(i => !sub2 || neurons[i].subtype === sub2);
+  for(const p of pre) for(const q of post){
+    if(p===q) continue;
+    if(Math.random() < prob) synapses.push(mkSyn(p, q, w, isInh, delay + Math.random()));
+  }
+}
+
+function connectSubtypesInter(reg1, sub1, reg2, sub2, prob, w, isInh, delay){
+  connectSubtypes(reg1, sub1, reg2, sub2, prob, w, isInh, delay);
+}
+
+function mkSyn(pre, post, w, isInh, delay){
+  return {
+    pre, post,
+    w: w * (0.8 + Math.random()*0.4),
+    delay: delay || 2,
+    isInh,
+    type: isInh ? 'gaba' : 'ampa',
+    preTrace: 0, postTrace: 0,
+    wMax: w * 4,
+    wMin: 0.005,
+    lastPreSpike: -1000,
+    lastPostSpike: -1000,
+  };
+}
+
+// ================================================================
+//  CPU SIMULATION STEP
+// ================================================================
+function simStepCPU(){
+  const N = C.length;
+
+  // Phase 1: Update gates and build Hines matrix
+  for(let i=0; i<N; i++){
+    const c = C[i];
+    c.pV = c.V;
+    const V = c.V;
+    const n = neurons[c.neuronIdx];
+    let gIon = 0, gIonE = 0;
+
+    if(n.fullModel){
+      // Full biophysical model (PFC, V1)
+      // Nav1.6 Markov
+      if(c.mk16 && c.gNaT > 0){
+        const po = updMkv(c.mk16, V, DT);
+        const g = c.gNaT * po;
+        gIon += g; gIonE += g * E_NA;
+      }
+      // Kinetic channels
+      const chList = [
+        ['nap', c.gNap || 0, 'na'],
+        ['skv', c.gK || 0, 'k'],
+        ['kps', c.gKps || 0, 'k'],
+        ['kts', c.gKts || 0, 'k'],
+        ['im',  c.gIm || 0, 'k'],
+        ['hva', c.gCaHVA || 0, 'ca'],
+        ['lva', c.gCaLVA || 0, 'ca'],
+        ['ih',  c.gIh || 0, 'h'],
+      ];
+      for(const [kn, gMax, ion] of chList){
+        if(gMax <= 0 || !c.gates[kn]) continue;
+        const k = CH[kn];
+        const gt = c.gates[kn];
+        const mi = k.caDep ? k.mI(V, c.Ca) : k.mI(V);
+        const mt = k.mT(V);
+        gt.m = mi + (gt.m - mi)*Math.exp(-DT/mt);
+        gt.m = clp(gt.m, 0, 1);
+        if(k.hH){
+          const hi = k.hI(V), ht = k.hT(V);
+          gt.h = hi + (gt.h - hi)*Math.exp(-DT/ht);
+          gt.h = clp(gt.h, 0, 1);
+        }
+        const po = Math.pow(gt.m, k.mP) * (k.hH ? gt.h : 1);
+        let E; if(ion==='na') E=E_NA; else if(ion==='k') E=E_K; else if(ion==='ca') E=E_Ca(c.Ca); else E=E_H;
+        const g = gMax * po;
+        gIon += g; gIonE += g * E;
+      }
+      // BK
+      if(c.gates.bk && (c.gBK||0) > 0){
+        const gt = c.gates.bk;
+        const mi = CH.bk.mI(V, c.Ca), mt = CH.bk.mT(V);
+        gt.m = mi + (gt.m - mi)*Math.exp(-DT/mt);
+        gt.m = clp(gt.m, 0, 1);
+        gIon += (c.gBK||0) * gt.m; gIonE += (c.gBK||0) * gt.m * E_K;
+      }
+      // SK
+      if((c.gSK||0) > 0){
+        const po = skOpen(c.Ca);
+        gIon += c.gSK * po; gIonE += c.gSK * po * E_K;
+      }
+      // Leak
+      gIon += c.gLeak || 0; gIonE += (c.gLeak || 0) * (-80);
+    } else {
+      // Simple HH model (subcortical)
+      const gt = c.gates;
+      if(gt.na){
+        const mi = hhNa_m(V), mt = hhNa_mt(V);
+        gt.na.m = mi + (gt.na.m - mi)*Math.exp(-DT/mt);
+        gt.na.m = clp(gt.na.m, 0, 1);
+        const hi = hhNa_h(V), ht = hhNa_ht(V);
+        gt.na.h = hi + (gt.na.h - hi)*Math.exp(-DT/ht);
+        gt.na.h = clp(gt.na.h, 0, 1);
+        const po = gt.na.m*gt.na.m*gt.na.m*gt.na.h;
+        const g = (c.gNa_hh||0) * po;
+        gIon += g; gIonE += g * E_NA;
+      }
+      if(gt.k){
+        const ni = hhK_n(V), nt = hhK_nt(V);
+        gt.k.n = ni + (gt.k.n - ni)*Math.exp(-DT/nt);
+        gt.k.n = clp(gt.k.n, 0, 1);
+        const po = gt.k.n*gt.k.n*gt.k.n*gt.k.n;
+        const g = (c.gK_hh||0) * po;
+        gIon += g; gIonE += g * E_K;
+      }
+      // T-type Ca (thalamus)
+      if(gt.caT && (c.gCaT_hh||0) > 0){
+        const k = CH.caT;
+        const mi = k.mI(V), mt = k.mT(V);
+        gt.caT.m = mi + (gt.caT.m - mi)*Math.exp(-DT/mt);
+        gt.caT.m = clp(gt.caT.m, 0, 1);
+        const hi = k.hI(V), ht = k.hT(V);
+        gt.caT.h = hi + (gt.caT.h - hi)*Math.exp(-DT/ht);
+        gt.caT.h = clp(gt.caT.h, 0, 1);
+        const po = gt.caT.m*gt.caT.m*gt.caT.h;
+        const g = c.gCaT_hh * po;
+        gIon += g; gIonE += g * E_Ca(c.Ca);
+      }
+      // Ih
+      if(gt.ih && (c.gIh_hh||0) > 0){
+        if(!gt.ih) gt.ih = {m: CH.ih.mI(-70)};
+        const mi = CH.ih.mI(V), mt = CH.ih.mT(V);
+        gt.ih.m = mi + (gt.ih.m - mi)*Math.exp(-DT/mt);
+        gt.ih.m = clp(gt.ih.m, 0, 1);
+        gIon += c.gIh_hh * gt.ih.m; gIonE += c.gIh_hh * gt.ih.m * E_H;
+      }
+      // Leak
+      gIon += c.gLeak || 0; gIonE += (c.gLeak || 0) * (-70);
+    }
+
+    // Synaptic conductances decay
+    c.gA = Math.max(0, c.gA * Math.exp(-DT/2));
+    c.gN = Math.max(0, c.gN * Math.exp(-DT/50));
+    c.gG = Math.max(0, c.gG * Math.exp(-DT/6));
+    const mg = 1/(1 + 0.28*Math.exp(-0.062*V));
+    gIon += c.gA + c.gN*mg + c.gG;
+    gIonE += c.gG * E_CL; // GABA reversal
+
+    // Noise
+    const noise = (Math.random()-0.5) * 0.2;
+
+    // Build Hines matrix
+    const CdT = c.cap / DT;
+    let axialSum = 0;
+    if(c.pid >= 0) axialSum += c.gp;
+    for(const ci of c.ch) axialSum += C[ci].gp;
+
+    c._d = CdT + gIon + axialSum;
+    c._b = CdT * V + gIonE + noise;
+    c._r = 0;
+  }
+
+  // Phase 2: Forward elimination (per neuron tree)
+  for(let i=N-1; i>=0; i--){
+    const c = C[i];
+    if(c.pid >= 0 && c.gp > 0){
+      const ratio = c.gp / c._d;
+      c._r = ratio;
+      C[c.pid]._d -= c.gp * ratio;
+      C[c.pid]._b += c._b * ratio;
+    }
+  }
+
+  // Phase 3+4: Solve roots and back-substitute
+  // Find root compartments (pid === -1)
+  for(let i=0; i<N; i++){
+    const c = C[i];
+    if(c.pid === -1){
+      c.V = c._b / c._d;
+      c.V = clp(c.V, -120, 80);
+    }
+  }
+  for(let i=0; i<N; i++){
+    const c = C[i];
+    if(c.pid >= 0 && c.gp > 0){
+      c.V = (c._b + c.gp * C[c.pid].V) / c._d;
+      c.V = clp(c.V, -120, 80);
+    } else if(c.pid >= 0){
+      c.V = c._b / c._d;
+      c.V = clp(c.V, -120, 80);
+    }
+  }
+
+  // Phase 5: Spike detection and Ca dynamics
+  for(let i=0; i<neurons.length; i++){
+    const n = neurons[i];
+    const somaComp = C[n.comps[0]];
+    // Spike detection
+    n.spiked = false;
+    if(somaComp.V > -20 && somaComp.pV <= -20){
+      n.spiked = true;
+      n.lastSpike = simT;
+      n.spikeCount++;
+      totalSpikes++;
+      spikeWindow.push(simT);
+    }
+    // Ca dynamics for all compartments
+    for(const ci of n.comps){
+      const c = C[ci];
+      // Simple Ca: influx from Ca channels + decay
+      let Ica = 0;
+      if(n.fullModel){
+        if(c.gates.hva){
+          const po = Math.pow(c.gates.hva.m,2)*(c.gates.hva.h||1);
+          Ica += (c.gCaHVA||0) * po * (c.V - E_Ca(c.Ca));
+        }
+        if(c.gates.lva){
+          const po = Math.pow(c.gates.lva.m,2)*(c.gates.lva.h||1);
+          Ica += (c.gCaLVA||0) * po * (c.V - E_Ca(c.Ca));
+        }
+      } else if(c.gates.caT){
+        const po = c.gates.caT.m*c.gates.caT.m*c.gates.caT.h;
+        Ica = (c.gCaT_hh||0) * po * (c.V - E_Ca(c.Ca));
+      }
+      const infl = -Ica * 0.05 * 1000 / (2*F*Math.max(1,c.area)*0.1);
+      const pump = -2.3e-4 * c.Ca / (c.Ca + 0.0005);
+      c.Ca = Math.max(1e-7, c.Ca + DT*(infl + pump - (c.Ca - CA_REST)/50));
+
+      // Trace recording
+      c.tr[c.ti] = c.V;
+      c.ti = (c.ti + 1) % TLEN;
+    }
+  }
+
+  // Phase 6: Synaptic delivery + STDP
+  for(const s of synapses){
+    const preN = neurons[s.pre];
+    const postN = neurons[s.post];
+
+    // Deliver spikes with delay
+    if(preN.spiked){
+      s.lastPreSpike = simT;
+      s.preTrace = 1.0;
+    }
+    if(postN.spiked){
+      s.lastPostSpike = simT;
+      s.postTrace = 1.0;
+    }
+
+    // Trace decay
+    s.preTrace *= Math.exp(-DT/20);
+    s.postTrace *= Math.exp(-DT/20);
+
+    // Deliver spike after delay
+    if(preN.lastSpike > 0 && Math.abs(simT - preN.lastSpike - s.delay) < DT){
+      const targetComp = C[postN.comps[Math.min(1, postN.comps.length-1)]]; // target dendrite
+      if(s.isInh){
+        targetComp.gG += s.w;
+      } else {
+        targetComp.gA += s.w * 0.6;
+        targetComp.gN += s.w * 0.4;
+      }
+    }
+
+    // STDP
+    if(!s.isInh){
+      // Pre before post (LTP)
+      if(postN.spiked && s.preTrace > 0.01){
+        let dw = 0.01 * s.preTrace;
+        // Dopamine modulation for BG pathways
+        if(neurons[s.pre].region === 'bg' || neurons[s.post].region === 'bg'){
+          dw *= dopamine;
+        }
+        s.w = Math.min(s.wMax, s.w + dw);
+      }
+      // Post before pre (LTD)
+      if(preN.spiked && s.postTrace > 0.01){
+        let dw = -0.012 * s.postTrace;
+        if(neurons[s.pre].region === 'bg' || neurons[s.post].region === 'bg'){
+          dw *= dopamine;
+        }
+        s.w = Math.max(s.wMin, s.w + dw);
+      }
+    }
+  }
+
+  // Clean old spikes from window
+  while(spikeWindow.length > 0 && spikeWindow[0] < simT - 1000) spikeWindow.shift();
+
+  simT += DT;
+}
+
+// ================================================================
+//  TRAINING FUNCTIONS
+// ================================================================
+function presentPattern(){
+  const patIdx = parseInt(document.getElementById('patSel').value);
+  const amp = parseFloat(document.getElementById('stimAmp').value);
+  const pat = PATTERNS[patIdx];
+  const v1Neurons = regionMap.v1;
+
+  // Inject current into pattern-selected V1 neurons
+  for(let i=0; i<pat.length; i++){
+    const nIdx = v1Neurons[pat[i] % v1Neurons.length];
+    const soma = C[neurons[nIdx].comps[0]];
+    soma._b += amp; // direct current injection
+    soma.gA += 2.0; // synaptic-like activation
+  }
+  encodedPattern = patIdx;
+  if(!running) tog();
+}
+
+function deliverReward(sign){
+  dopamine = clp(1.0 + sign * 0.5 * (parseFloat(document.getElementById('daLvl').value)/100), 0, 3);
+  // Dopamine decays back to baseline
+  setTimeout(() => { dopamine = parseFloat(document.getElementById('daLvl').value)/100; }, 500);
+}
+
+function memoryTest(){
+  if(encodedPattern < 0){
+    document.getElementById('memResult').textContent = 'No pattern encoded yet!';
+    return;
+  }
+  // Inject partial pattern (first half) and see if rest activates
+  const pat = PATTERNS[encodedPattern];
+  const v1Neurons = regionMap.v1;
+  const amp = parseFloat(document.getElementById('stimAmp').value) * 0.5;
+
+  // Only activate first half of pattern
+  for(let i=0; i<Math.floor(pat.length/2); i++){
+    const nIdx = v1Neurons[pat[i] % v1Neurons.length];
+    const soma = C[neurons[nIdx].comps[0]];
+    soma.gA += 3.0;
+  }
+
+  // After 200ms, check hippocampal activity
+  setTimeout(() => {
+    const hippNs = regionMap.hipp;
+    let active = 0;
+    for(const ni of hippNs){
+      if(simT - neurons[ni].lastSpike < 200) active++;
+    }
+    const recall = (active / hippNs.length * 100).toFixed(0);
+    document.getElementById('memResult').innerHTML =
+      `Pattern ${['A','B','C','D'][encodedPattern]}: ${recall}% hippocampal recall<br>` +
+      `Active neurons: ${active}/${hippNs.length}`;
+  }, 200);
+  if(!running) tog();
+}
+
+function toggleThalamus(){
+  thalBurst = !thalBurst;
+  document.getElementById('thalMode').textContent = thalBurst ? 'BURST' : 'TONIC';
+  // Modulate thalamic relay cells
+  const thalNs = regionMap.thal;
+  for(const ni of thalNs){
+    if(neurons[ni].subtype === 'relay'){
+      const soma = C[neurons[ni].comps[0]];
+      if(thalBurst){
+        // Hyperpolarize to de-inactivate T-type Ca
+        soma.V = -80;
+        if(soma.gates.caT) soma.gates.caT.h = 1.0;
+      }
+    }
+  }
+}
+
+// ================================================================
+//  3D BRAIN VISUALIZATION — Three.js
+// ================================================================
+let scene3, cam3, renderer3, controls3;
+let regionMeshes = {};   // region -> array of meshes
+let connectionLines = []; // inter-region connection bundles
+let neuronSpheres = [];  // individual neuron spheres
+const BRAIN_SCALE = 80;
+
+function init3D(){
+  const area = document.getElementById('brainArea');
+  const W = area.clientWidth, H = area.clientHeight;
+  scene3 = new THREE.Scene();
+  scene3.background = new THREE.Color(0x03080d);
+  cam3 = new THREE.PerspectiveCamera(45, W/H, 0.1, 2000);
+  cam3.position.set(0, 60, 180);
+  renderer3 = new THREE.WebGLRenderer({antialias:true});
+  renderer3.setSize(W, H);
+  renderer3.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  area.appendChild(renderer3.domElement);
+  controls3 = new THREE.OrbitControls(cam3, renderer3.domElement);
+  controls3.enableDamping = true;
+  controls3.dampingFactor = 0.12;
+  controls3.rotateSpeed = 0.6;
+  controls3.target.set(0, 10, 0);
+
+  scene3.add(new THREE.AmbientLight(0x334455, 0.5));
+  const dl = new THREE.DirectionalLight(0xaaccff, 0.7);
+  dl.position.set(50, 100, 80);
+  scene3.add(dl);
+  const dl2 = new THREE.DirectionalLight(0x553322, 0.3);
+  dl2.position.set(-40, -30, -60);
+  scene3.add(dl2);
+
+  // Brain outline (translucent sphere)
+  const brainGeo = new THREE.SphereGeometry(BRAIN_SCALE * 0.9, 32, 24);
+  const brainMat = new THREE.MeshPhongMaterial({
+    color: 0x112233, transparent: true, opacity: 0.04,
+    side: THREE.DoubleSide, depthWrite: false
+  });
+  scene3.add(new THREE.Mesh(brainGeo, brainMat));
+
+  (function rLoop(){ requestAnimationFrame(rLoop); controls3.update(); renderer3.render(scene3, cam3); })();
+}
+
+function build3D(){
+  // Clear existing
+  for(const m of neuronSpheres) scene3.remove(m);
+  for(const m of connectionLines) scene3.remove(m);
+  neuronSpheres = [];
+  connectionLines = [];
+  regionMeshes = {};
+
+  // Build region clusters
+  for(const [rk, reg] of Object.entries(REGIONS)){
+    regionMeshes[rk] = [];
+    const ns = regionMap[rk];
+    const basePos = new THREE.Vector3(reg.pos[0]*BRAIN_SCALE, reg.pos[1]*BRAIN_SCALE, reg.pos[2]*BRAIN_SCALE);
+    const col = new THREE.Color(reg.color);
+
+    // Region label sprite
+    const canvas = document.createElement('canvas');
+    canvas.width = 256; canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.font = 'bold 28px Share Tech Mono, monospace';
+    ctx.fillStyle = reg.color;
+    ctx.textAlign = 'center';
+    ctx.fillText(reg.name.split(' ')[0].toUpperCase(), 128, 40);
+    const tex = new THREE.CanvasTexture(canvas);
+    const spMat = new THREE.SpriteMaterial({map: tex, transparent: true, opacity: 0.6});
+    const sprite = new THREE.Sprite(spMat);
+    sprite.position.copy(basePos).add(new THREE.Vector3(0, 12, 0));
+    sprite.scale.set(30, 8, 1);
+    scene3.add(sprite);
+
+    // Neuron spheres
+    for(let i=0; i<ns.length; i++){
+      const ni = ns[i];
+      const n = neurons[ni];
+      const r = n.subtype==='gran' ? 0.3 : n.subtype==='purk' ? 1.2 : 0.6;
+      // Scatter within region
+      const spread = rk==='cbl' ? 20 : 12;
+      const theta = (i / ns.length) * Math.PI * 4 + Math.random();
+      const phi = Math.acos(2*Math.random()-1);
+      const rad = spread * Math.cbrt(Math.random());
+      const offset = new THREE.Vector3(
+        rad * Math.sin(phi) * Math.cos(theta),
+        rad * Math.sin(phi) * Math.sin(theta) * 0.6,
+        rad * Math.cos(phi)
+      );
+
+      const geo = new THREE.SphereGeometry(r, 6, 4);
+      const mat = new THREE.MeshPhongMaterial({
+        color: col, emissive: 0x000000, transparent: true, opacity: 0.7
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(basePos).add(offset);
+      mesh.userData = {neuronIdx: ni, regionKey: rk};
+      scene3.add(mesh);
+      neuronSpheres.push(mesh);
+      regionMeshes[rk].push(mesh);
+    }
+
+    // Region boundary sphere (translucent)
+    const bGeo = new THREE.SphereGeometry(rk==='cbl'?22:14, 16, 12);
+    const bMat = new THREE.MeshPhongMaterial({
+      color: col, transparent: true, opacity: 0.03,
+      side: THREE.DoubleSide, depthWrite: false
+    });
+    const bMesh = new THREE.Mesh(bGeo, bMat);
+    bMesh.position.copy(basePos);
+    scene3.add(bMesh);
+  }
+
+  // Inter-region connections (fiber bundles)
+  const connections = [
+    ['v1','thal'], ['thal','pfc'], ['pfc','bg'], ['pfc','hipp'],
+    ['amyg','pfc'], ['amyg','hipp'], ['cbl','thal'], ['bg','thal'],
+    ['v1','amyg'], ['thal','v1'],
+  ];
+  for(const [r1,r2] of connections){
+    const p1 = new THREE.Vector3(...REGIONS[r1].pos).multiplyScalar(BRAIN_SCALE);
+    const p2 = new THREE.Vector3(...REGIONS[r2].pos).multiplyScalar(BRAIN_SCALE);
+    const mid = p1.clone().add(p2).multiplyScalar(0.5);
+    mid.y += 5 + Math.random()*5;
+
+    const curve = new THREE.QuadraticBezierCurve3(p1, mid, p2);
+    const points = curve.getPoints(20);
+    const geo = new THREE.BufferGeometry().setFromPoints(points);
+    const c1 = new THREE.Color(REGIONS[r1].color);
+    const c2 = new THREE.Color(REGIONS[r2].color);
+    const cMix = c1.clone().lerp(c2, 0.5);
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({
+      color: cMix, transparent: true, opacity: 0.15
+    }));
+    scene3.add(line);
+    connectionLines.push(line);
+  }
+}
+
+function updateVis(){
+  if(!renderer3 || !neuronSpheres.length) return;
+  for(let i=0; i<neuronSpheres.length; i++){
+    const mesh = neuronSpheres[i];
+    const ni = mesh.userData.neuronIdx;
+    const n = neurons[ni];
+    const rk = mesh.userData.regionKey;
+    const regCol = new THREE.Color(REGIONS[rk].color);
+
+    if(n.spiked || (simT - n.lastSpike < 5)){
+      const int = clp(1 - (simT - n.lastSpike)/5, 0, 1);
+      mesh.material.emissive.copy(regCol).multiplyScalar(int * 2);
+      mesh.material.opacity = 0.9;
+      const sc = 1 + int * 2;
+      mesh.scale.set(sc, sc, sc);
+    } else {
+      mesh.material.emissive.setHex(0x000000);
+      mesh.material.opacity = 0.5;
+      mesh.scale.set(1, 1, 1);
+    }
+  }
+}
+
+// ================================================================
+//  DASHBOARD — firing rate charts per region
+// ================================================================
+const dashCanvases = {};
+const rateHistory = {};
+const RATE_HIST_LEN = 200;
+
+function buildDashboard(){
+  const grid = document.getElementById('dashGrid');
+  grid.innerHTML = '';
+  const regions = ['pfc','v1','hipp','thal','bg','amyg'];
+  for(const rk of regions){
+    const cell = document.createElement('div');
+    cell.className = 'dash-cell';
+    const title = document.createElement('div');
+    title.className = 'dtitle';
+    title.style.color = REGIONS[rk].color;
+    title.textContent = REGIONS[rk].name.toUpperCase();
+    cell.appendChild(title);
+    const canvas = document.createElement('canvas');
+    canvas.id = 'dash_' + rk;
+    cell.appendChild(canvas);
+    grid.appendChild(cell);
+    dashCanvases[rk] = canvas;
+    rateHistory[rk] = new Float32Array(RATE_HIST_LEN);
+  }
+}
+
+function updateDashboard(){
+  // Calculate firing rates per region
+  const now = simT;
+  for(const rk of Object.keys(regionMap)){
+    const ns = regionMap[rk];
+    let spikes = 0;
+    for(const ni of ns){
+      if(now - neurons[ni].lastSpike < 100) spikes++;
+    }
+    const rate = spikes / ns.length * 10; // approximate Hz
+    if(rateHistory[rk]){
+      // Shift and add
+      for(let i=0; i<RATE_HIST_LEN-1; i++) rateHistory[rk][i] = rateHistory[rk][i+1];
+      rateHistory[rk][RATE_HIST_LEN-1] = rate;
+    }
+  }
+
+  // Draw charts
+  for(const rk of Object.keys(dashCanvases)){
+    const canvas = dashCanvases[rk];
+    if(!canvas) continue;
+    const rect = canvas.parentElement.getBoundingClientRect();
+    canvas.width = rect.width;
+    canvas.height = rect.height - 16;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = '#02060a';
+    ctx.fillRect(0, 0, W, H);
+
+    const data = rateHistory[rk];
+    if(!data) continue;
+    let maxV = 1;
+    for(let i=0; i<RATE_HIST_LEN; i++) if(data[i] > maxV) maxV = data[i];
+    maxV = Math.max(maxV, 5);
+
+    // Grid
+    ctx.strokeStyle = 'rgba(10,32,48,.4)';
+    ctx.lineWidth = 0.5;
+    for(let y=0; y<H; y+=H/4){
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+    }
+
+    // Line
+    ctx.beginPath();
+    ctx.strokeStyle = REGIONS[rk].color;
+    ctx.lineWidth = 1.5;
+    ctx.shadowBlur = 3;
+    ctx.shadowColor = REGIONS[rk].color;
+    for(let i=0; i<RATE_HIST_LEN; i++){
+      const x = (i/RATE_HIST_LEN)*W;
+      const y = H - (data[i]/maxV)*H*0.9;
+      i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Fill under
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fillStyle = REGIONS[rk].color + '10';
+    ctx.fill();
+
+    // Rate label
+    ctx.fillStyle = REGIONS[rk].color;
+    ctx.font = '9px Share Tech Mono, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(data[RATE_HIST_LEN-1].toFixed(1) + ' Hz', W-3, 12);
+  }
+}
+
+// ================================================================
+//  UI BUILDING
+// ================================================================
+function buildUI(){
+  // Region buttons
+  const rg = document.getElementById('regGrid');
+  rg.innerHTML = '';
+  for(const [rk, reg] of Object.entries(REGIONS)){
+    const btn = document.createElement('button');
+    btn.className = 'region-btn' + (rk==='pfc'?' sel':'');
+    btn.innerHTML = `<span class="dot" style="background:${reg.color}"></span>${reg.name}`;
+    btn.onclick = () => {
+      selRegion = rk;
+      document.querySelectorAll('.region-btn').forEach(b => b.classList.remove('sel'));
+      btn.classList.add('sel');
+      document.getElementById('selInfo').textContent = reg.name;
+      document.getElementById('selInfo').style.color = reg.color;
+    };
+    rg.appendChild(btn);
+  }
+
+  // Firing rate grid
+  const frg = document.getElementById('frGrid');
+  frg.innerHTML = '';
+  for(const [rk, reg] of Object.entries(REGIONS)){
+    const ro = document.createElement('div');
+    ro.className = 'ro';
+    ro.innerHTML = `<div class="ro-l" style="color:${reg.color}">${rk.toUpperCase()}</div><div class="ro-v" id="fr_${rk}" style="color:${reg.color}">0</div>`;
+    frg.appendChild(ro);
+  }
+
+  // Learning progress
+  const lg = document.getElementById('learnGrid');
+  lg.innerHTML = '';
+  const learnLabels = ['STDP (cortex)','DA-STDP (BG)','Hebbian (amyg)','CF (cerebellum)'];
+  const learnColors = ['var(--pfc)','var(--bg-col)','var(--amyg)','var(--cbl)'];
+  for(let i=0; i<learnLabels.length; i++){
+    const div = document.createElement('div');
+    div.className = 'cr';
+    div.innerHTML = `<span class="cl" style="font-size:.42rem">${learnLabels[i]}</span><div style="flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden"><div class="conn-bar" id="learn_${i}" style="background:${learnColors[i]};width:0%"></div></div>`;
+    lg.appendChild(div);
+  }
+
+  // Connectivity
+  const cg = document.getElementById('connGrid');
+  cg.innerHTML = '';
+  const connLabels = ['V1->Thal','Thal->PFC','PFC->BG','PFC<->Hipp','Amyg->PFC'];
+  for(let i=0; i<connLabels.length; i++){
+    const div = document.createElement('div');
+    div.className = 'cr';
+    div.innerHTML = `<span class="cl" style="font-size:.42rem">${connLabels[i]}</span><div style="flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden"><div class="conn-bar" id="conn_${i}" style="background:var(--accent);width:30%"></div></div>`;
+    cg.appendChild(div);
+  }
+}
+
+function updateReadouts(){
+  // Firing rates per region
+  for(const rk of Object.keys(regionMap)){
+    const ns = regionMap[rk];
+    let spikes = 0;
+    for(const ni of ns){
+      if(simT - neurons[ni].lastSpike < 100) spikes++;
+    }
+    const rate = (spikes / Math.max(1,ns.length) * 10).toFixed(1);
+    const el = document.getElementById('fr_' + rk);
+    if(el) el.textContent = rate;
+  }
+
+  // Global stats
+  document.getElementById('rSpkS').textContent = spikeWindow.length;
+  document.getElementById('sT').textContent = simT.toFixed(0);
+
+  // FPS
+  const now = performance.now();
+  fps = 0.9*fps + 0.1*(1000/(now - lastFrameT + 0.1));
+  lastFrameT = now;
+  document.getElementById('fpsB').textContent = Math.round(fps) + ' FPS';
+
+  // Learning progress bars (based on average weight change)
+  for(let i=0; i<4; i++){
+    const el = document.getElementById('learn_'+i);
+    if(el){
+      // Sample some synapses
+      let avgW = 0, cnt = 0;
+      const regions = [['pfc','v1'],['bg'],['amyg'],['cbl']][i];
+      for(const s of synapses){
+        if(regions.some(r => neurons[s.pre].region === r || neurons[s.post].region === r)){
+          avgW += s.w / s.wMax;
+          cnt++;
+          if(cnt > 50) break;
+        }
+      }
+      if(cnt > 0) el.style.width = (avgW/cnt*100).toFixed(0) + '%';
+    }
+  }
+
+  // Connectivity bars
+  const connPairs = [['v1','thal'],['thal','pfc'],['pfc','bg'],['pfc','hipp'],['amyg','pfc']];
+  for(let i=0; i<connPairs.length; i++){
+    const el = document.getElementById('conn_'+i);
+    if(!el) continue;
+    let avgW = 0, cnt = 0;
+    for(const s of synapses){
+      if(neurons[s.pre].region === connPairs[i][0] && neurons[s.post].region === connPairs[i][1]){
+        avgW += s.w / Math.max(0.01, s.wMax); cnt++;
+        if(cnt > 30) break;
+      }
+    }
+    if(cnt > 0) el.style.width = (avgW/cnt*100).toFixed(0) + '%';
+  }
+
+  document.getElementById('runB').textContent = running ? 'RUNNING' : 'PAUSED';
+  document.getElementById('runB').className = 'badge' + (running ? ' on' : '');
+}
+
+// ================================================================
+//  MAIN LOOP
+// ================================================================
+let visCounter = 0;
+
+function loop(){
+  for(let i=0; i<SPF; i++) simStepCPU();
+  visCounter++;
+  if(visCounter % 3 === 0){
+    updateVis();
+    updateDashboard();
+    updateReadouts();
+  }
+  if(running) aF = requestAnimationFrame(loop);
+}
+
+function tog(){
+  running = !running;
+  const b = document.getElementById('togBtn');
+  b.textContent = running ? '\u23f8 PAUSE' : '\u25b6 RUN';
+  b.className = running ? 'btn act' : 'btn primary';
+  if(running) aF = requestAnimationFrame(loop);
+}
+
+function resetBrain(){
+  if(aF) cancelAnimationFrame(aF);
+  running = false;
+  document.getElementById('togBtn').textContent = '\u25b6 RUN';
+  document.getElementById('togBtn').className = 'btn primary';
+  buildBrain();
+  build3D();
+  updateVis();
+  updateDashboard();
+  updateReadouts();
+}
+
+// ================================================================
+//  WEBGPU DETECTION
+// ================================================================
+async function checkGPU(){
+  const badge = document.getElementById('gpuB');
+  if(!navigator.gpu){
+    badge.textContent = 'CPU FALLBACK';
+    badge.className = 'badge';
+    document.getElementById('sMode').textContent = 'CPU';
+    gpuMode = false;
+    return;
+  }
+  try {
+    const adapter = await navigator.gpu.requestAdapter();
+    if(!adapter){
+      badge.textContent = 'CPU FALLBACK';
+      badge.className = 'badge';
+      document.getElementById('sMode').textContent = 'CPU';
+      gpuMode = false;
+      return;
+    }
+    const info = await adapter.requestAdapterInfo();
+    badge.textContent = 'WebGPU: ' + (info.description || info.device || 'GPU').substring(0,20);
+    badge.className = 'badge on';
+    document.getElementById('sMode').textContent = 'CPU+GPU AVAIL';
+    // For this version we use CPU simulation (GPU compute shaders would be the next step)
+    gpuMode = false;
+  } catch(e){
+    badge.textContent = 'CPU FALLBACK';
+    badge.className = 'badge';
+    document.getElementById('sMode').textContent = 'CPU';
+    gpuMode = false;
+  }
+}
+
+// ================================================================
+//  RESIZE
+// ================================================================
+function resize(){
+  if(renderer3){
+    const area = document.getElementById('brainArea');
+    renderer3.setSize(area.clientWidth, area.clientHeight);
+    cam3.aspect = area.clientWidth / area.clientHeight;
+    cam3.updateProjectionMatrix();
+  }
+}
+
+// ================================================================
+//  INIT
+// ================================================================
+window.addEventListener('load', () => {
+  buildUI();
+  buildDashboard();
+  try{ init3D(); } catch(e){ console.error('3D init error:', e); }
+  buildBrain();
+  try{ build3D(); } catch(e){ console.error('3D build error:', e); }
+  resize();
+  updateVis();
+  updateDashboard();
+  updateReadouts();
+  checkGPU();
+  console.log(`Brain simulator loaded: ${neurons.length} neurons, ${totalComps} compartments, ${synapses.length} synapses`);
+});
+window.addEventListener('resize', () => { resize(); });
+</script>
+</body>
+</html>

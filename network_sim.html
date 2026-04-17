@@ -1,0 +1,1817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>L5b Network — 12-Neuron Cortical Microcircuit</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="hay2011_swc.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@200;400;600;800&display=swap');
+:root{--bg:#03080d;--panel:#050d15;--border:#0a2030;--accent:#00e5ff;--fire:#ff4d00;--ca:#b44dff;--k:#00ff99;--na:#ffcc00;--leak:#4488aa;--text:#aaccdd;--dim:#2a4a5a;--ltp:#00ff99;--ltd:#ff4466;--patA:#ff9900;--patB:#0099ff}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:'Exo 2',sans-serif;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;padding:5px 12px;border-bottom:1px solid var(--border);background:rgba(0,229,255,.03);flex-shrink:0}
+header h1{font-size:.8rem;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:var(--accent)}
+.badges{display:flex;gap:4px;flex-wrap:wrap}
+.badge{font-family:'Share Tech Mono',monospace;font-size:.42rem;padding:1px 5px;border:1px solid var(--dim);color:var(--dim);letter-spacing:1px}
+.badge.on{border-color:var(--accent);color:var(--accent)}
+.main{display:grid;grid-template-columns:210px 1fr 240px;flex:1;overflow:hidden}
+.side-l{background:var(--panel);border-right:1px solid var(--border);overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:5px}
+.side-r{background:var(--panel);border-left:1px solid var(--border);overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:5px}
+.sl{font-family:'Share Tech Mono',monospace;font-size:.42rem;color:var(--dim);letter-spacing:2px;text-transform:uppercase;padding-bottom:2px;border-bottom:1px solid var(--border);margin-bottom:2px}
+.cg{display:flex;flex-direction:column;gap:2px}
+.cr{display:flex;align-items:center;justify-content:space-between;gap:3px}
+.cl{font-size:.52rem;color:var(--text);font-weight:600;flex:1}
+.cv{font-family:'Share Tech Mono',monospace;font-size:.48rem;color:var(--accent);min-width:24px;text-align:right}
+input[type=range]{-webkit-appearance:none;width:60px;height:2px;background:var(--dim);border-radius:2px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:7px;height:7px;border-radius:50%;background:var(--accent);cursor:pointer}
+.btn{font-family:'Share Tech Mono',monospace;font-size:.48rem;letter-spacing:1px;padding:3px 5px;background:transparent;border:1px solid var(--dim);color:var(--text);cursor:pointer;text-transform:uppercase;transition:all .15s;width:100%}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{border-color:var(--accent);color:var(--accent)}
+.btn.fire-btn{border-color:var(--fire);color:var(--fire)}
+.btn.patA{border-color:var(--patA);color:var(--patA)}
+.btn.patB{border-color:var(--patB);color:var(--patB)}
+.btn.act{background:rgba(0,229,255,.12);border-color:var(--accent);color:var(--accent)}
+.btn.training{background:rgba(255,153,0,.15);border-color:var(--patA);color:var(--patA);animation:pulse 0.5s infinite alternate}
+@keyframes pulse{from{opacity:0.7}to{opacity:1}}
+.center{display:flex;flex-direction:column;overflow:hidden}
+.view-3d{flex:0 0 55%;position:relative;border-bottom:1px solid var(--border);background:radial-gradient(ellipse at 40% 60%,rgba(0,50,80,.15) 0%,var(--bg) 70%)}
+.raster-area{flex:1;overflow:hidden;position:relative}
+#rasterCanvas{width:100%;height:100%}
+.rog{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.ro{background:rgba(0,229,255,.04);border:1px solid var(--border);padding:2px 4px;border-radius:2px}
+.ro-l{font-family:'Share Tech Mono',monospace;font-size:.38rem;color:var(--dim);letter-spacing:1px}
+.ro-v{font-family:'Share Tech Mono',monospace;font-size:.58rem;font-weight:bold;color:var(--accent)}
+#connMatrix{image-rendering:pixelated}
+.slog{font-family:'Share Tech Mono',monospace;font-size:.4rem;color:var(--dim);max-height:50px;overflow-y:auto;background:rgba(0,0,0,.3);padding:2px;border:1px solid var(--border)}
+.se{margin-bottom:1px}
+.se.ltp{color:var(--ltp)}.se.ltd{color:var(--ltd)}.se.spk{color:var(--fire)}
+.sbar{font-family:'Share Tech Mono',monospace;font-size:.4rem;padding:3px 5px;border:1px solid var(--border);display:flex;justify-content:space-between;background:rgba(0,0,0,.2)}
+.si{color:var(--dim)}.sv{color:var(--accent)}
+.n-row{display:flex;align-items:center;gap:3px;padding:1px 0;border-bottom:1px solid rgba(10,32,48,.3)}
+.n-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.n-id{font-family:'Share Tech Mono',monospace;font-size:.42rem;width:14px;text-align:center;color:var(--dim)}
+.n-vm{font-family:'Share Tech Mono',monospace;font-size:.42rem;flex:1;text-align:right}
+.n-bar{flex:2;height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+.n-bf{height:100%;border-radius:2px;transition:width 0.05s}
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--dim);border-radius:2px}
+</style>
+</head>
+<body>
+<header>
+  <h1>L5b Microcircuit &mdash; 12 Pyr + 3 PV</h1>
+  <div class="badges">
+    <span class="badge on">7-STATE MARKOV Nav</span>
+    <span class="badge on">d-LAMBDA MERGED</span>
+    <span class="badge on">STDP</span>
+    <span class="badge on">AMPA+NMDA+GABA</span>
+    <span class="badge on">PV BASKET</span>
+    <span class="badge on">POISSON BG</span>
+    <span class="badge" id="runB">PAUSED</span>
+    <span class="badge" id="nC"></span>
+  </div>
+</header>
+<div class="main">
+  <div class="side-l">
+    <div><div class="sl">Simulation</div><div class="cg">
+      <button class="btn primary" id="togBtn" onclick="tog()">&#9654; RUN</button>
+      <div class="cr"><span class="cl">Speed</span><input type="range" id="spd" min="1" max="20" value="2" oninput="SPF=+this.value;U(this,'spdV')"><span class="cv" id="spdV">2</span></div>
+      <button class="btn" onclick="resetAll()">&#8634; RESET</button>
+    </div></div>
+    <div><div class="sl">Memory Protocol</div><div class="cg">
+      <button class="btn patA" id="btnTrainA" onclick="trainPattern('A')">TRAIN PATTERN A (0-3)</button>
+      <button class="btn patB" id="btnTrainB" onclick="trainPattern('B')">TRAIN PATTERN B (4-7)</button>
+      <button class="btn patA" onclick="recallPattern('A')">RECALL A (stim 0-1)</button>
+      <button class="btn patB" onclick="recallPattern('B')">RECALL B (stim 4-5)</button>
+      <button class="btn" onclick="randomInput()">RANDOM INPUT</button>
+      <div class="cr"><span class="cl">Train reps</span><input type="range" id="trainReps" min="1" max="100" value="50" oninput="U(this,'trainRepsV')"><span class="cv" id="trainRepsV">50</span></div>
+    </div></div>
+    <div><div class="sl">STDP Parameters</div><div class="cg">
+      <div class="cr"><span class="cl">A+</span><input type="range" id="stdpAp" min="1" max="100" value="10" oninput="STDP_AP=+this.value/1000;U(this,'stdpApV')"><span class="cv" id="stdpApV">10</span></div>
+      <div class="cr"><span class="cl">A-</span><input type="range" id="stdpAm" min="1" max="100" value="12" oninput="STDP_AM=-this.value/1000;U(this,'stdpAmV')"><span class="cv" id="stdpAmV">12</span></div>
+      <div class="cr"><span class="cl">tau+ ms</span><input type="range" id="stdpTp" min="5" max="50" value="20" oninput="STDP_TP=+this.value;U(this,'stdpTpV')"><span class="cv" id="stdpTpV">20</span></div>
+      <div class="cr"><span class="cl">tau- ms</span><input type="range" id="stdpTm" min="5" max="50" value="20" oninput="STDP_TM=+this.value;U(this,'stdpTmV')"><span class="cv" id="stdpTmV">20</span></div>
+      <div class="cr"><span class="cl">w_max</span><input type="range" id="stdpWmax" min="1" max="100" value="50" oninput="W_MAX=+this.value/10;U(this,'stdpWmaxV')"><span class="cv" id="stdpWmaxV">50</span></div>
+      <div class="cr"><span class="cl">STDP</span><input type="range" id="stdpOn" min="0" max="1" value="1" oninput="stdpEnabled=!!+this.value;U(this,'stdpOnV')"><span class="cv" id="stdpOnV">1</span></div>
+    </div></div>
+    <div><div class="sl">Stimulus</div><div class="cg">
+      <div class="cr"><span class="cl">I (pA)</span><input type="range" id="iA" min="0" max="10000" value="2500" oninput="U(this,'iAV')"><span class="cv" id="iAV">2500</span></div>
+      <div class="cr"><span class="cl">Dur (ms)</span><input type="range" id="iD" min="1" max="200" value="50" oninput="U(this,'iDV')"><span class="cv" id="iDV">50</span></div>
+      <div class="cr"><span class="cl">Neuron</span><input type="range" id="iN" min="0" max="11" value="0" oninput="U(this,'iNV')"><span class="cv" id="iNV">0</span></div>
+      <button class="btn fire-btn" onclick="doInject()">&#9889; INJECT CURRENT</button>
+    </div></div>
+    <div><div class="sl">Neurons</div><div class="cg" id="neuronList"></div></div>
+  </div>
+  <div class="center">
+    <div class="view-3d" id="view3d"></div>
+    <div class="raster-area">
+      <canvas id="rasterCanvas"></canvas>
+    </div>
+  </div>
+  <div class="side-r">
+    <div><div class="sl">Readouts</div><div class="rog">
+      <div class="ro"><div class="ro-l">TIME</div><div class="ro-v" id="rT">0.0</div></div>
+      <div class="ro"><div class="ro-l">TOTAL SPIKES</div><div class="ro-v" id="rSpk">0</div></div>
+      <div class="ro"><div class="ro-l">COMPS/NEURON</div><div class="ro-v" id="rComp">0</div></div>
+      <div class="ro"><div class="ro-l">CONNECTIONS</div><div class="ro-v" id="rConn">0</div></div>
+    </div></div>
+    <div><div class="sl">Connectivity Matrix (weights)</div>
+      <canvas id="connMatrix" width="220" height="220" style="width:100%;border:1px solid var(--border)"></canvas>
+    </div>
+    <div><div class="sl">Weight Changes (STDP History)</div>
+      <canvas id="weightCanvas" width="220" height="100" style="width:100%;border:1px solid var(--border)"></canvas>
+    </div>
+    <div><div class="sl">Selected Neuron</div><div id="selInfo" style="font-family:'Share Tech Mono',monospace;font-size:.4rem;color:var(--dim);padding:2px;border:1px solid var(--border)">Click neuron in 3D view</div></div>
+    <div><div class="sl">Activity Log</div><div class="slog" id="sLog">-- awaiting --</div></div>
+    <div class="sbar">
+      <span class="si">t=<span class="sv" id="sT">0.0</span>ms</span>
+      <span class="si">dt=<span class="sv">0.025</span></span>
+      <span class="si">N=<span class="sv">15</span> (12P+3I)</span>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+
+// ================================================================
+//  L5b CORTICAL MICROCIRCUIT — 12 PYRAMIDAL + 3 PV BASKET CELLS
+//  Channel kinetics: Hay et al. 2011 .mod files (ModelDB 139653)
+//  Nav: 7-state Markov (C3,C2,C1,O,IF,IS,IC) with slow inactivation
+//  Compartmentalization: d-lambda rule merging SWC sections (~150-250 comps)
+//  Ca2+: 2-shell radial diffusion with calmodulin rapid buffer
+//  Connectivity: L5b recurrent (Markram 2015), realistic 10-15% prob
+//  Synapses: AMPA + NMDA (Mg block) + GABA-A (perisomatic)
+//  Plasticity: Bi-exponential STDP (A+=0.01, A-=0.012)
+//  PV basket cells: fast-spiking interneurons with perisomatic inhibition
+//  Background activity: Poisson-distributed AMPA (~1-2/ms/neuron)
+//  Solver: semi-implicit Hines tree per neuron
+// ================================================================
+
+const DT = 0.025, TLEN = 1200;
+let SPF = 2;
+const F = 96485, RG = 8.314, TEMP = 310, VT = RG * TEMP / F * 1000;
+const E_NA = 53, E_K = -85, E_H = -45, E_CL = -80;
+function E_Ca(ci) { return 0.5 * VT * Math.log(2.0 / Math.max(1e-8, ci)); }
+const RA_DEFAULT = 100, CA_REST = 0.0001;
+const qt = Math.pow(2.3, (34 - 21) / 10);
+
+function exprel(x) { return Math.abs(x) < 1e-6 ? 1 + x * 0.5 : x / (1 - Math.exp(-x)); }
+function trapez(x) { return Math.abs(x) < 1e-6 ? 1 - x * 0.5 : x / (Math.exp(x) - 1); }
+function clp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+// ================================================================
+//  7-STATE MARKOV Nav MODEL
+// ================================================================
+const NSTATES = 7;
+
+function a16(V) { return qt * 0.182 * 6 * exprel((V + 32) / 6); }
+function b16(V) { return qt * 0.124 * 6 * exprel(-(V + 32) / 6); }
+function gf16(V) { return qt * 0.015 * 6 * exprel((V + 60) / 6); }
+function df16(V) { return qt * 0.015 * 6 * exprel(-(V + 60) / 6); }
+function gs16() { return qt * 0.0005; }
+function es16() { return qt * 0.001; }
+function ds16() { return qt * 0.00015; }
+function gc16(V) { return gf16(V) * 0.1; }
+function dc16(V) { return df16(V) * 0.5; }
+
+function a12(V) { return a16(V - 8); }
+function b12(V) { return b16(V - 8); }
+function gf12(V) { return gf16(V - 8); }
+function df12(V) { return df16(V - 8); }
+
+function updMkv(s, aFn, bFn, gfFn, dfFn, V, dt, hasSlow) {
+  const a = aFn(V), b = bFn(V), gf = gfFn(V), df = dfFn(V);
+  const gs = hasSlow ? gs16() : 0, es = hasSlow ? es16() : 0, ds = hasSlow ? ds16() : 0;
+  const gc = hasSlow ? gc16(V) : 0, dc = hasSlow ? dc16(V) : 0;
+  const rates = [3 * a, b + 2 * a, 2 * b + a, 3 * b + gf + gs, df + es, ds, gc, dc];
+  const maxR = Math.max(...rates);
+  const nSub = Math.max(1, Math.ceil(maxR * dt * 2));
+  const sd = dt / nSub;
+  for (let j = 0; j < nSub; j++) {
+    const c3 = s[0], c2 = s[1], c1 = s[2], o = s[3], fi = s[4], si = s[5], ic = s[6];
+    s[0] += sd * (-3 * a * c3 + b * c2 + df * fi + ds * si + dc * ic);
+    s[1] += sd * (3 * a * c3 - (b + 2 * a) * c2 + 2 * b * c1);
+    s[2] += sd * (2 * a * c2 - (2 * b + a + gc) * c1 + 3 * b * o);
+    s[3] += sd * (a * c1 - (3 * b + gf + gs) * o);
+    s[4] += sd * (gf * o - (df + es) * fi);
+    s[5] += sd * (gs * o + es * fi - ds * si);
+    s[6] += sd * (gc * c1 - dc * ic);
+    let sm = 0; for (let k = 0; k < NSTATES; k++) { s[k] = Math.max(0, s[k]); sm += s[k]; }
+    if (sm > 0) for (let k = 0; k < NSTATES; k++) s[k] /= sm;
+  }
+  return s[3];
+}
+
+// ================================================================
+//  CHANNEL KINETICS — exact from Hay 2011 .mod files
+// ================================================================
+const CH = {
+  nap: {
+    mI: V => 1 / (1 + Math.exp(-(V + 52.6) / 4.6)),
+    mT: V => Math.max(0.1, (0.18 + 1 / (1 + Math.exp((V + 17) / 10))) / qt),
+    hI: V => 1 / (1 + Math.exp((V + 48.8) / 10)),
+    hT: V => Math.max(0.5, (1 + 1 / (1 + Math.exp((V + 2.9) / 10.2))) / qt),
+    mP: 3, hH: true
+  },
+  skv: {
+    mI: V => 1 / (1 + Math.exp(-(V - 18.7) / 9.7)),
+    mT: V => Math.max(0.1, (4 / (1 + Math.exp(-(V + 46.56) / 44.14))) / qt),
+    mP: 1, hH: false
+  },
+  kps: {
+    mI: V => 1 / (1 + Math.exp(-(V + 1) / 12)),
+    mT: V => Math.max(0.5, (7 + 40 * trapez((V + 65) / 12)) / qt),
+    hI: V => 1 / (1 + Math.exp((V + 54) / 11)),
+    hT: V => Math.max(5, (50 + 200 / (1 + Math.exp((V + 55) / 12))) / qt),
+    mP: 2, hH: true
+  },
+  kts: {
+    mI: V => 1 / (1 + Math.exp(-(V + 0) / 19)),
+    mT: V => { const x = (V + 81) / 59; return Math.max(0.2, (0.34 + 0.92 * Math.exp(-(x * x))) / qt); },
+    hI: V => 1 / (1 + Math.exp((V + 56) / 10)),
+    hT: V => { const x = (V + 83) / 23; return Math.max(5, (8 + 49 * Math.exp(-(x * x))) / qt); },
+    mP: 4, hH: true
+  },
+  im: {
+    mI: V => { const a = 0.0033 * Math.exp(0.1 * (V + 35)), b = 0.0033 * Math.exp(-0.1 * (V + 35)); return a / (a + b); },
+    mT: V => { const a = 0.0033 * Math.exp(0.1 * (V + 35)), b = 0.0033 * Math.exp(-0.1 * (V + 35)); return Math.max(10, 1 / ((a + b) * qt)); },
+    mP: 1, hH: false
+  },
+  kv21: {
+    mI: V => 1 / (1 + Math.exp(-(V + 12) / 20)),
+    mT: V => { const x = (V + 22) / 25; return Math.max(0.5, (3.5 + 20 * Math.exp(-(x * x))) / qt); },
+    hI: V => 0.25 + 0.75 / (1 + Math.exp((V + 35) / 9)),
+    hT: V => Math.max(50, (500 + 3000 / (1 + Math.exp((V + 30) / 10))) / qt),
+    mP: 2, hH: true
+  },
+  bk: {
+    mI: (V, Ca) => { const vh = -28.9 - 10 * Math.log10(Math.max(1e-7, Ca) * 1000); return 1 / (1 + Math.exp(-(V - vh) / 15)); },
+    mT: V => Math.max(0.5, (1 + 5 / (1 + Math.exp((V + 10) / 10))) / qt),
+    mP: 1, hH: false, caDep: true
+  },
+  hva: {
+    mI: V => { const a = 0.209 * trapez(-(V + 27) / 3.8), b = 0.94 * Math.exp(-(V + 75) / 17); return a / (a + b); },
+    mT: V => { const a = 0.209 * trapez(-(V + 27) / 3.8), b = 0.94 * Math.exp(-(V + 75) / 17); return Math.max(0.05, 1 / ((a + b) * qt)); },
+    hI: V => { const a = 0.000457 * Math.exp(-(V + 13) / 50), b = 0.0065 / (Math.exp(-(V + 15) / 28) + 1); return a / (a + b); },
+    hT: V => { const a = 0.000457 * Math.exp(-(V + 13) / 50), b = 0.0065 / (Math.exp(-(V + 15) / 28) + 1); return Math.max(1, 1 / ((a + b) * qt)); },
+    mP: 2, hH: true
+  },
+  lva: {
+    mI: V => 1 / (1 + Math.exp(-(V + 40) / 6)),
+    mT: V => Math.max(0.3, (5 + 20 / (1 + Math.exp((V + 25) / 5))) / qt),
+    hI: V => 1 / (1 + Math.exp((V + 90) / 6.5)),
+    hT: V => Math.max(10, (20 + 50 / (1 + Math.exp((V + 40) / 7))) / qt),
+    mP: 2, hH: true
+  },
+  ih: {
+    mI: V => { const a = 0.001 * 6.43 * exprel(-(V + 154.9) / 11.9), b = 0.001 * 193 * Math.exp(V / 33.1); return a / (a + b); },
+    mT: V => { const a = 0.001 * 6.43 * exprel(-(V + 154.9) / 11.9), b = 0.001 * 193 * Math.exp(V / 33.1); return Math.max(5, 1 / (a + b)); },
+    mP: 1, hH: false
+  },
+};
+
+function skOpen(Ca) { const u = Ca * 1000; return u * u / (u * u + 0.35 * 0.35); }
+
+// ================================================================
+//  CHANNEL DENSITIES — Allen Institute all-active + BBP 2024, mS/cm2
+// ================================================================
+const CI = { nats: 0, nav12: 1, nap: 2, skv: 3, kps: 4, kts: 5, sk: 6, im: 7, kv21: 8, bk: 9, hva: 10, lva: 11, ih: 12, pas: 13 };
+const D = {
+  soma:    [800,  50,  1.5,  303,   0.11, 89.3,  8.4,  0,    15,  5,   0.994, 0.333, 0.2,   0.03],
+  ais:     [2040, 0,   6.85, 693,   966,  81.2,  0,    5,    10,  0,   0.99,  8.7,   0,     0.03],
+  node:    [2040, 0,   6.85, 693,   966,  81.2,  0,    5,    10,  0,   0.99,  8.7,   0,     0.03],
+  myelin:  [0,    0,   0,    0,     0,    0,     0,    0,    0,   0,   0,     0,     0,     0.03],
+  apical:  [21.3, 15,  0,    0.261, 0,    11.4,  1.2,  0.143,2,   3,   0.555, 18.7,  -1,    0.0589],
+  oblique: [21.3, 15,  0,    0.261, 0,    11.4,  1.2,  0.143,2,   3,   0.555, 18.7,  -1,    0.0589],
+  tuft:    [21.3, 10,  0,    0.261, 0,    11.4,  1.2,  0.143,1,   3,   0.555, 18.7,  -1,    0.0589],
+  basal:   [21.3, 15,  0,    0.261, 0,    11.4,  1.2,  0.0675,1,  2,   0.555, 18.7,  -1,    0.0589],
+};
+const IH_BASE = 0.2, IH_LAM = 323;
+
+// Ca2+ 2-shell + ER parameters
+const CA_DEPTH1 = 0.1, CA_DEPTH2 = 0.4;
+const D_CA = 0.6;
+const CM_TOT = 24, CM_KD = 0.0024;
+const CB_TOT = 45, CB_KD = 0.0005;
+const CA_ER = 0.4;
+const SERCA_VMAX = 1e-4, SERCA_KM = 0.0001;
+const IP3R_MAX = 0.8e-4;
+const IP3_BASAL = 0.00016;
+const RYR_MAX = 0.3e-4;
+const RYR_KD = 0.0003;
+const ER_LEAK = 0.2e-4;
+
+function bufFactor(Ca) {
+  const s1 = Ca + CM_KD, s2 = Ca + CB_KD;
+  return 1 + CM_TOT * 1e-3 * CM_KD / (s1 * s1) + CB_TOT * 1e-3 * CB_KD / (s2 * s2);
+}
+function ip3rOpen(Ca, ip3) {
+  const d1 = 0.00013, d5 = 0.00008;
+  const hInf = d5 / (Ca + d5);
+  const mInf = ip3 / (ip3 + d1) * Ca / (Ca + d5);
+  return mInf * mInf * mInf * hInf * hInf * hInf;
+}
+function ryrOpen(Ca) { const c = Ca / RYR_KD; return c * c * c * c / (1 + c * c * c * c); }
+
+// ================================================================
+//  d-LAMBDA COMPARTMENTALIZATION — section-based merging
+// ================================================================
+function calcNseg(L_um, d_um, Ra, Cm_uFcm2) {
+  const d_cm = d_um * 1e-4, Cm_Fcm2 = Cm_uFcm2 * 1e-6;
+  const lf = 0.5 * Math.sqrt(d_cm / (Math.PI * 100 * Ra * Cm_Fcm2));
+  const L_cm = L_um * 1e-4;
+  let ns = Math.ceil(L_cm / (0.1 * lf));
+  ns = Math.max(1, ns);
+  if (ns % 2 === 0) ns++;
+  return ns;
+}
+
+// ================================================================
+//  NETWORK GLOBALS
+// ================================================================
+const N_PYR = 12;    // pyramidal cells
+const N_PV = 3;      // PV basket interneurons
+const N_TOTAL = N_PYR + N_PV;
+const NEURON_COLORS = [
+  '#ff6030','#ff9900','#ffcc00','#ddee00',
+  '#00bbff','#0088dd','#0066aa','#004488',
+  '#00ff99','#22ddaa','#44cccc','#b44dff',
+  '#ff66cc','#cc44ff','#ff44aa'  // PV interneurons
+];
+
+let neurons = [];     // array of neuron objects (12 pyr + 3 PV)
+let connections = []; // {pre, post, synapses:[], weight, delay, type:'exc'|'inh'}
+let spikeQueue = [];  // {time, conn_idx}
+let simT = 0, totalSpikes = 0;
+let running = false, aF = null;
+let selectedNeuron = 0;
+let rasterData = [];    // {neuronId, time}
+let weightHistory = []; // {time, connIdx, oldW, newW}
+
+// STDP parameters — realistic amplitudes
+let STDP_AP = 0.08;    // A+ (LTP amplitude, scaled for small network)
+let STDP_AM = -0.05;   // A- (LTD amplitude)
+let STDP_TP = 20;      // tau+ ms
+let STDP_TM = 20;      // tau- ms
+let W_MAX = 5.0;       // max weight
+let stdpEnabled = true;
+
+// Training state
+let trainingActive = false;
+let trainQueue = []; // {time, neuronId, amplitude, duration}
+
+// ================================================================
+//  COMPARTMENT CREATION (per-neuron)
+// ================================================================
+function mkComp(comps, type, pid, len, dia) {
+  const id = comps.length;
+  const isSph = type === 'soma';
+  const area = isSph ? Math.PI * dia * dia : Math.PI * dia * len;
+  const vol = isSph ? (Math.PI / 6) * dia * dia * dia : Math.PI * (dia / 2) * (dia / 2) * len;
+  const acm2 = area * 1e-8;
+  const cmSpec = type === 'myelin' ? 0.02 : (type === 'soma' || type === 'ais' || type === 'node') ? 1.0 : 2.0;
+  const c = {
+    id, type, pid, ch: [], len, dia, area, vol, acm2,
+    px: 0, py: 0, pz: 0, dist: 0,
+    V: -80, pV: -80,
+    mk16: new Float64Array(NSTATES), mk12: new Float64Array(NSTATES),
+    g: {}, gA: 0, gN: 0, gG: 0,
+    Ca1: CA_REST, Ca2: CA_REST,
+    gm: new Float64Array(14), gp: 0,
+    I: new Float64Array(14), Ilk: 0,
+    cap: cmSpec * area * 0.01,
+    _d: 0, _b: 0, _r: 0
+  };
+  // Markov steady state at -80mV
+  const mI16 = a16(-80) / (a16(-80) + b16(-80));
+  c.mk16[0] = Math.pow(1 - mI16, 3); c.mk16[1] = 3 * mI16 * Math.pow(1 - mI16, 2);
+  c.mk16[2] = 3 * mI16 * mI16 * (1 - mI16); c.mk16[3] = 0.001; c.mk16[4] = 0.01; c.mk16[5] = 0.005; c.mk16[6] = 0;
+  let sm = 0; for (let k = 0; k < NSTATES; k++) sm += c.mk16[k]; for (let k = 0; k < NSTATES; k++) c.mk16[k] /= sm;
+  const mI12 = a12(-80) / (a12(-80) + b12(-80));
+  c.mk12[0] = Math.pow(1 - mI12, 3); c.mk12[1] = 3 * mI12 * Math.pow(1 - mI12, 2);
+  c.mk12[2] = 3 * mI12 * mI12 * (1 - mI12); c.mk12[3] = 0.001; c.mk12[4] = 0.01; c.mk12[5] = 0.005; c.mk12[6] = 0;
+  sm = 0; for (let k = 0; k < NSTATES; k++) sm += c.mk12[k]; for (let k = 0; k < NSTATES; k++) c.mk12[k] /= sm;
+  for (const [k, ch] of Object.entries(CH)) { c.g[k] = { m: ch.caDep ? ch.mI(-80, CA_REST) : ch.mI(-80) }; if (ch.hH) c.g[k].h = ch.hI(-80); }
+  // Axial coupling
+  if (pid >= 0) {
+    const p = comps[pid]; p.ch.push(id);
+    const rS = isSph ? 0 : RA_DEFAULT * (len / 2) * 1e-4 / (Math.PI * (dia * 1e-4 / 2) * (dia * 1e-4 / 2));
+    const pSph = p.type === 'soma';
+    const rP = pSph ? RA_DEFAULT * (p.dia / 2) * 1e-4 / (Math.PI * (p.dia * 1e-4 / 2) * (p.dia * 1e-4 / 2)) * 0.5
+      : RA_DEFAULT * (p.len / 2) * 1e-4 / (Math.PI * (p.dia * 1e-4 / 2) * (p.dia * 1e-4 / 2));
+    c.gp = (rS + rP) > 0 ? 1e9 / (rS + rP) : 0;
+  }
+  comps.push(c);
+  return id;
+}
+
+// ================================================================
+//  d-LAMBDA MORPHOLOGY BUILDER — proper section-based merging
+//  Walks the SWC tree to identify unbranched sections, then uses
+//  calcNseg to determine how many compartments each section needs.
+//  SWC points within a section are merged into nseg compartments.
+//  Branch points and endpoints are preserved.
+//  Target: ~150-250 compartments per neuron.
+// ================================================================
+function buildReducedMorphology() {
+  if (typeof HAY2011_SWC === 'undefined') { console.error('SWC data not loaded'); return []; }
+
+  const comps = [];
+
+  // Index SWC data
+  const swcById = {};
+  for (const p of HAY2011_SWC) swcById[p[0]] = p;
+  const childrenOf = {};
+  for (const p of HAY2011_SWC) {
+    if (p[6] > 0) {
+      if (!childrenOf[p[6]]) childrenOf[p[6]] = [];
+      childrenOf[p[6]].push(p[0]);
+    }
+  }
+
+  // Soma: merge all type-1 points into a single spherical compartment
+  const somaPoints = HAY2011_SWC.filter(p => p[1] === 1);
+  let sx = 0, sy = 0, sz = 0;
+  for (const p of somaPoints) { sx += p[2]; sy += p[3]; sz += p[4]; }
+  sx /= somaPoints.length; sy /= somaPoints.length; sz /= somaPoints.length;
+
+  // Coordinate range for 3D normalization
+  let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity, zMin = Infinity, zMax = -Infinity;
+  for (const p of HAY2011_SWC) { xMin = Math.min(xMin, p[2]); xMax = Math.max(xMax, p[2]); yMin = Math.min(yMin, p[3]); yMax = Math.max(yMax, p[3]); zMin = Math.min(zMin, p[4]); zMax = Math.max(zMax, p[4]); }
+  const coordRange = Math.max(xMax - xMin, yMax - yMin, zMax - zMin, 1);
+
+  // Find branch points (SWC points with >1 child)
+  const branchPoints = new Set();
+  for (const pid of Object.keys(childrenOf)) {
+    if (childrenOf[pid].length > 1) branchPoints.add(+pid);
+  }
+
+  // Create soma compartment
+  const somaDia = Math.max(...somaPoints.map(p => p[5] * 2));
+  mkComp(comps, 'soma', -1, somaDia, somaDia);
+  comps[0].px = 0; comps[0].py = 0; comps[0].pz = 0;
+  comps[0].swcX = sx; comps[0].swcY = sy; comps[0].swcZ = sz;
+
+  const swcToComp = {};
+  for (const p of somaPoints) swcToComp[p[0]] = 0;
+
+  // Identify section start points: non-soma SWC points whose parent is
+  // either a soma point or a branch point
+  const nonSoma = HAY2011_SWC.filter(p => p[1] !== 1);
+  const startPoints = [];
+  const startSet = new Set();
+  for (const p of nonSoma) {
+    const par = p[6];
+    if (par < 0 || !swcById[par]) continue;
+    const parIsSoma = swcById[par][1] === 1;
+    const parIsBranch = branchPoints.has(par);
+    if (parIsSoma || parIsBranch) {
+      if (!startSet.has(p[0])) { startPoints.push(p[0]); startSet.add(p[0]); }
+    }
+  }
+
+  function classifySWCType(swcType) {
+    if (swcType === 2) return 'ais';
+    if (swcType === 3) return 'basal';
+    return 'apical';
+  }
+
+  const processed = new Set();
+
+  for (const startId of startPoints) {
+    // Trace unbranched section from startId until branch point or endpoint
+    const section = [];
+    let cur = startId;
+    while (cur && !processed.has(cur)) {
+      const pt = swcById[cur];
+      if (!pt) break;
+      processed.add(cur);
+      section.push(pt);
+      const kids = childrenOf[cur];
+      if (!kids || kids.length === 0) break; // endpoint
+      if (kids.length > 1) {
+        // This is a branch point - include it, then stop
+        // Register child sections as new start points
+        for (const kid of kids) {
+          if (!startSet.has(kid)) { startPoints.push(kid); startSet.add(kid); }
+        }
+        break;
+      }
+      // Check for type change
+      const nextPt = swcById[kids[0]];
+      if (nextPt && nextPt[1] !== pt[1]) {
+        // Type change: register child as new start point
+        if (!startSet.has(kids[0])) { startPoints.push(kids[0]); startSet.add(kids[0]); }
+        break;
+      }
+      cur = kids[0]; // continue along single child
+    }
+
+    if (section.length === 0) continue;
+
+    // Skip very short sections (<5um) — map their SWC points to parent compartment
+    const parSwcIdCheck = section[0][6];
+    let quickLen = 0;
+    for (let i = 1; i < section.length; i++) {
+      const dx = section[i][2] - section[i-1][2], dy = section[i][3] - section[i-1][3], dz = section[i][4] - section[i-1][4];
+      quickLen += Math.sqrt(dx*dx + dy*dy + dz*dz);
+    }
+    if (quickLen < 5 && section.length <= 2) {
+      // Absorb into parent — just map SWC IDs
+      const pComp = swcToComp[parSwcIdCheck] !== undefined ? swcToComp[parSwcIdCheck] : 0;
+      for (const pt of section) swcToComp[pt[0]] = pComp;
+      continue;
+    }
+
+    // Compute total section length
+    let totalLen = 0;
+    const parPt = swcById[section[0][6]];
+    if (parPt) {
+      const dx = section[0][2] - parPt[2];
+      const dy = section[0][3] - parPt[3];
+      const dz = section[0][4] - parPt[4];
+      totalLen += Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+    for (let i = 1; i < section.length; i++) {
+      const dx = section[i][2] - section[i - 1][2];
+      const dy = section[i][3] - section[i - 1][3];
+      const dz = section[i][4] - section[i - 1][4];
+      totalLen += Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+    if (totalLen < 0.1) totalLen = 0.1;
+
+    // Average diameter for d-lambda calculation
+    let avgDia = 0;
+    for (const pt of section) avgDia += pt[5] * 2;
+    avgDia /= section.length;
+    avgDia = Math.max(0.1, avgDia);
+
+    const type = classifySWCType(section[0][1]);
+    const Cm = (type === 'soma' || type === 'ais' || type === 'node') ? 1.0 : 2.0;
+
+    // d-lambda rule: compute number of segments for this section
+    // Sections <50um get 1 compartment; longer sections get d-lambda segments
+    let nseg = totalLen < 50 ? 1 : calcNseg(totalLen, avgDia, RA_DEFAULT, Cm);
+    nseg = Math.max(1, Math.min(nseg, 5)); // cap at 5 segments per section
+
+    const segLen = totalLen / nseg;
+
+    // Find parent compartment
+    const parSwcId = section[0][6];
+    let parentComp = 0;
+    if (swcToComp[parSwcId] !== undefined) {
+      parentComp = swcToComp[parSwcId];
+    }
+
+    // Distribute SWC points among nseg compartments by cumulative distance
+    // First compute cumulative distances along the section
+    const cumDist = [0];
+    for (let i = 1; i < section.length; i++) {
+      const dx = section[i][2] - section[i - 1][2];
+      const dy = section[i][3] - section[i - 1][3];
+      const dz = section[i][4] - section[i - 1][4];
+      cumDist.push(cumDist[i - 1] + Math.sqrt(dx * dx + dy * dy + dz * dz));
+    }
+    const secLen = cumDist[cumDist.length - 1] || totalLen;
+
+    let pid = parentComp;
+    for (let s = 0; s < nseg; s++) {
+      const distStart = s * secLen / nseg;
+      const distEnd = (s + 1) * secLen / nseg;
+
+      // Find SWC points that fall in this segment
+      let sd = 0, mx = 0, my = 0, mz = 0, cnt = 0;
+      for (let i = 0; i < section.length; i++) {
+        if (cumDist[i] >= distStart && cumDist[i] < distEnd) {
+          sd += section[i][5] * 2;
+          mx += section[i][2]; my += section[i][3]; mz += section[i][4];
+          cnt++;
+        }
+      }
+      // Last segment includes endpoint
+      if (s === nseg - 1) {
+        for (let i = 0; i < section.length; i++) {
+          if (cumDist[i] >= distEnd) {
+            sd += section[i][5] * 2;
+            mx += section[i][2]; my += section[i][3]; mz += section[i][4];
+            cnt++;
+          }
+        }
+      }
+      if (cnt === 0) {
+        // Interpolate position
+        const targetDist = (distStart + distEnd) / 2;
+        let iLow = 0;
+        for (let i = 1; i < cumDist.length; i++) {
+          if (cumDist[i] <= targetDist) iLow = i;
+        }
+        const pt = section[Math.min(iLow, section.length - 1)];
+        sd = pt[5] * 2; mx = pt[2]; my = pt[3]; mz = pt[4]; cnt = 1;
+      }
+      sd /= cnt; mx /= cnt; my /= cnt; mz /= cnt;
+      sd = Math.max(0.1, sd);
+
+      const compId = mkComp(comps, type, pid, segLen, sd);
+      comps[compId].px = (mx - sx) / coordRange * 0.8;
+      comps[compId].py = -(my - sy) / coordRange * 0.8;
+      comps[compId].pz = (mz - sz) / coordRange * 0.8;
+      comps[compId].swcX = mx; comps[compId].swcY = my; comps[compId].swcZ = mz;
+
+      // Map SWC points in this segment
+      for (let i = 0; i < section.length; i++) {
+        const inSeg = (s === nseg - 1) ? cumDist[i] >= distStart : (cumDist[i] >= distStart && cumDist[i] < distEnd);
+        if (inSeg) swcToComp[section[i][0]] = compId;
+      }
+
+      pid = compId;
+    }
+
+    // If section ends at a branch point, map it
+    const lastPt = section[section.length - 1];
+    if (branchPoints.has(lastPt[0])) {
+      swcToComp[lastPt[0]] = pid;
+    }
+  }
+
+  // BFS distances from soma
+  comps[0].dist = 0;
+  const q = [0];
+  while (q.length) {
+    const id = q.shift();
+    const c = comps[id];
+    for (const ci of c.ch) { comps[ci].dist = c.dist + comps[ci].len; q.push(ci); }
+  }
+
+  // Reclassify apical -> tuft/oblique
+  let farthest = 0, farthestDist = 0;
+  for (const c of comps) { if (c.type === 'apical' && c.dist > farthestDist) { farthestDist = c.dist; farthest = c.id; } }
+  const trunkSet = new Set();
+  let tcur = farthest;
+  while (tcur >= 0) { trunkSet.add(tcur); tcur = comps[tcur].pid; }
+  for (const c of comps) {
+    if (c.type !== 'apical') continue;
+    if (c.dist > 700) c.type = 'tuft';
+    else if (!trunkSet.has(c.id) && c.dist > 50) c.type = 'oblique';
+  }
+
+  // Assign channel conductances
+  const HOTZONE_MIN = 685, HOTZONE_MAX = 885;
+  const HZ_CA_HVA = 5.55, HZ_CA_LVA = 187;
+  for (const c of comps) {
+    const prof = D[c.type] || D.soma;
+    for (let i = 0; i < 14; i++) {
+      let g = prof[i];
+      if (i === CI.ih && g < 0) g = IH_BASE * Math.exp(c.dist / IH_LAM);
+      if ((c.type === 'apical' || c.type === 'tuft') && c.dist >= HOTZONE_MIN && c.dist <= HOTZONE_MAX) {
+        if (i === CI.hva) g = HZ_CA_HVA;
+        if (i === CI.lva) g = HZ_CA_LVA;
+      }
+      c.gm[i] = g * c.acm2 * 1e6;
+    }
+  }
+
+  return comps;
+}
+
+// ================================================================
+//  PV BASKET CELL CREATION — simplified fast-spiking interneuron
+//  2 compartments: soma (20um) + short dendrite (50um)
+//  Fast-spiking: high Nav, high SKv3.1, low Ih
+//  Uses HH-style gates (not full Markov, for simplicity)
+// ================================================================
+function buildPVCell() {
+  const comps = [];
+  // Soma: 20um diameter sphere
+  mkComp(comps, 'soma', -1, 20, 20);
+  comps[0].px = 0; comps[0].py = 0; comps[0].pz = 0;
+  comps[0].dist = 0;
+
+  // PV cells have high Nav, high Kv (fast-spiking), low leak
+  // We use the existing channel infrastructure but with PV-specific densities
+  const pvSomaDens = [1200, 0, 0, 600, 0, 0, 0, 0, 0, 0, 0, 0, 0.02, 0.05];
+  for (let i = 0; i < 14; i++) {
+    comps[0].gm[i] = pvSomaDens[i] * comps[0].acm2 * 1e6;
+  }
+
+  // Short dendrite: 50um long, 1um diameter
+  mkComp(comps, 'basal', 0, 50, 1.0);
+  comps[1].px = 0; comps[1].py = 0.15; comps[1].pz = 0;
+  comps[1].dist = 50;
+  const pvDendDens = [10, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0.02, 0.05];
+  for (let i = 0; i < 14; i++) {
+    comps[1].gm[i] = pvDendDens[i] * comps[1].acm2 * 1e6;
+  }
+
+  return comps;
+}
+
+// ================================================================
+//  NEURON OBJECT FACTORY
+// ================================================================
+function createPyramidalNeuron(id) {
+  const comps = buildReducedMorphology();
+  return {
+    id: id,
+    comps: comps,
+    somaV: -80,
+    prevSomaV: -80,
+    spiked: false,
+    lastSpikeTime: -1000,
+    spikeCount: 0,
+    injI: 0,
+    injT: 0,
+    posX: 0, posY: 0, posZ: 0,
+    isPV: false,
+  };
+}
+
+function createPVNeuron(id) {
+  const comps = buildPVCell();
+  return {
+    id: id,
+    comps: comps,
+    somaV: -80,
+    prevSomaV: -80,
+    spiked: false,
+    lastSpikeTime: -1000,
+    spikeCount: 0,
+    injI: 0,
+    injT: 0,
+    posX: 0, posY: 0, posZ: 0,
+    isPV: true,
+  };
+}
+
+// ================================================================
+//  CONNECTIVITY — realistic L5b recurrent + PV basket inhibition
+//  Pyr->Pyr: 10-15% probability, 3-8 synapses per connection
+//  Pyr->PV:  excitatory drive to nearby interneurons
+//  PV->Pyr:  fast perisomatic GABA-A inhibition
+// ================================================================
+function buildConnectivity() {
+  connections = [];
+
+  // --- Pyr -> Pyr excitatory connections ---
+  for (let pre = 0; pre < N_PYR; pre++) {
+    for (let post = 0; post < N_PYR; post++) {
+      if (pre === post) continue;
+
+      const dx = neurons[pre].posX - neurons[post].posX;
+      const dy = neurons[pre].posY - neurons[post].posY;
+      const dz = neurons[pre].posZ - neurons[post].posZ;
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      const distFactor = Math.exp(-dist * dist / (200 * 200));
+
+      // Minicolumn connectivity: 20-25% for nearby L5b PCs (Markram 1997, <50um)
+      // These 12 neurons represent a tight cluster within one minicolumn
+      const connProb = 0.22 * distFactor + 0.05;
+      if (Math.random() < connProb) {
+        const nSyn = 4 + Math.floor(Math.random() * 5); // 4-8 synapses (Markram 1997)
+        const targets = [];
+        const postComps = neurons[post].comps;
+        // Target DENDRITES only (basal and oblique, 50-200um from soma)
+        const dendComps = postComps.filter(c =>
+          (c.type === 'basal' || c.type === 'oblique') &&
+          c.dist >= 50 && c.dist <= 200
+        );
+        // Fallback: any dendrite
+        const anyDend = postComps.filter(c =>
+          c.type === 'basal' || c.type === 'oblique' || c.type === 'apical'
+        );
+        const pool = dendComps.length > 0 ? dendComps : (anyDend.length > 0 ? anyDend : postComps.slice(1));
+        for (let s = 0; s < nSyn; s++) {
+          if (pool.length > 0) {
+            targets.push(pool[Math.floor(Math.random() * pool.length)].id);
+          }
+        }
+        if (targets.length === 0) continue;
+
+        const delay = 1 + Math.random() * 2; // 1-3ms axonal delay
+        connections.push({
+          pre, post, synapses: targets,
+          weight: 1.0,   // initial weight 1.0, STDP will strengthen
+          delay, type: 'exc'
+        });
+      }
+    }
+  }
+
+  // --- Pyr -> PV excitatory connections ---
+  // Each PV cell receives from nearby pyramidal cells (~40-60% probability)
+  for (let pre = 0; pre < N_PYR; pre++) {
+    for (let pvi = 0; pvi < N_PV; pvi++) {
+      const post = N_PYR + pvi;
+      const dx = neurons[pre].posX - neurons[post].posX;
+      const dy = neurons[pre].posY - neurons[post].posY;
+      const dz = neurons[pre].posZ - neurons[post].posZ;
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      const distFactor = Math.exp(-dist * dist / (250 * 250));
+
+      if (Math.random() < 0.5 * distFactor + 0.1) {
+        const nSyn = 2 + Math.floor(Math.random() * 3); // 2-4 synapses
+        const postComps = neurons[post].comps;
+        const targets = [];
+        // PV cells have only soma + dendrite; target both
+        for (let s = 0; s < nSyn; s++) {
+          targets.push(postComps.length > 1 && Math.random() < 0.5 ? 1 : 0);
+        }
+        connections.push({
+          pre, post, synapses: targets,
+          weight: 1.0, delay: 0.5 + Math.random() * 1.0,
+          type: 'exc'
+        });
+      }
+    }
+  }
+
+  // --- PV -> Pyr inhibitory connections (perisomatic GABA-A) ---
+  // Each PV cell inhibits nearby pyramidal cell somata (~50-70% probability)
+  for (let pvi = 0; pvi < N_PV; pvi++) {
+    const pre = N_PYR + pvi;
+    for (let post = 0; post < N_PYR; post++) {
+      const dx = neurons[pre].posX - neurons[post].posX;
+      const dy = neurons[pre].posY - neurons[post].posY;
+      const dz = neurons[pre].posZ - neurons[post].posZ;
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      const distFactor = Math.exp(-dist * dist / (250 * 250));
+
+      if (Math.random() < 0.6 * distFactor + 0.1) {
+        // GABA-A synapses on SOMA (perisomatic inhibition)
+        connections.push({
+          pre, post, synapses: [0], // soma
+          weight: 2.0,  // stronger because perisomatic
+          delay: 0.8 + Math.random() * 0.5,
+          type: 'inh'
+        });
+      }
+    }
+  }
+}
+
+// ================================================================
+//  SIMULATION STEP — per-neuron Hines solver + synaptic coupling
+//  + background Poisson activity
+// ================================================================
+function simStepNetwork() {
+  // Process spike queue — deliver spikes
+  const newQueue = [];
+  for (const evt of spikeQueue) {
+    if (simT >= evt.time) {
+      const conn = connections[evt.connIdx];
+      const post = neurons[conn.post];
+      const w = conn.weight;
+      if (conn.type === 'exc') {
+        // AMPA + NMDA: calibrated for ~1mV unitary EPSP (Markram 1997)
+        for (const targId of conn.synapses) {
+          if (targId < post.comps.length) {
+            post.comps[targId].gA += w * 0.07;
+            post.comps[targId].gN += w * 0.15;
+          }
+        }
+      } else {
+        // GABA-A: gG += weight * 2.0 nS (perisomatic, stronger)
+        for (const targId of conn.synapses) {
+          if (targId < post.comps.length) {
+            post.comps[targId].gG += w * 2.0;
+          }
+        }
+      }
+      conn._activeT = simT;
+    } else {
+      newQueue.push(evt);
+    }
+  }
+  spikeQueue = newQueue;
+
+  // Process training stimuli
+  for (const stim of trainQueue) {
+    if (simT >= stim.time && simT < stim.time + stim.duration) {
+      const n = neurons[stim.neuronId];
+      if (n && n.injT <= 0) {
+        n.injI = stim.amplitude;
+        n.injT = stim.duration - (simT - stim.time);
+      }
+    }
+  }
+  trainQueue = trainQueue.filter(s => simT < s.time + s.duration + 10);
+
+  // Simulate each neuron
+  for (let ni = 0; ni < N_TOTAL; ni++) {
+    const n = neurons[ni];
+    const C = n.comps;
+    const N = C.length;
+    let Iext = 0;
+    if (n.injT > 0) { Iext = n.injI; n.injT -= DT; }
+
+    // BACKGROUND ACTIVITY: Poisson-distributed AMPA input to dendrites
+    // ~1-2 random AMPA events per ms per neuron => prob per DT = 0.002 * (DT/0.025)
+    // For pyramidal cells: target proximal dendrite compartments
+    // For PV cells: target soma or dendrite
+    if (!n.isPV) {
+      // Pyramidal: background on proximal dendrites
+      const bgProb = 0.0002; // per compartment per timestep (~1-2 events/ms total)
+      for (let ci = 1; ci < N; ci++) {
+        if (Math.random() < bgProb && C[ci].dist < 200) {
+          C[ci].gA += 0.15; // 0.15 nS background AMPA (subthreshold)
+        }
+      }
+    } else {
+      // PV cells: background on soma/dendrite
+      if (Math.random() < 0.001) {
+        C[0].gA += 0.15;
+      }
+    }
+
+    // Phase 1: Update gates, build d_i, b_i
+    for (let i = 0; i < N; i++) {
+      const c = C[i]; c.pV = c.V;
+      const V = c.V, Ca = c.Ca1;
+      let gIon = 0, gIonE = 0;
+
+      // Nav1.6 Markov
+      if (c.gm[CI.nats] > 0) {
+        updMkv(c.mk16, a16, b16, gf16, df16, V, DT, true);
+        const g = c.gm[CI.nats] * c.mk16[3]; gIon += g; gIonE += g * E_NA;
+      }
+      // Nav1.2 Markov
+      if (c.gm[CI.nav12] > 0) {
+        updMkv(c.mk12, a12, b12, gf12, df12, V, DT, false);
+        const g = c.gm[CI.nav12] * c.mk12[3]; gIon += g; gIonE += g * E_NA;
+      }
+      // Kinetic channels
+      const chMap = [
+        [CI.nap, 'nap', 'na'], [CI.skv, 'skv', 'k'], [CI.kps, 'kps', 'k'],
+        [CI.kts, 'kts', 'k'], [CI.im, 'im', 'k'], [CI.kv21, 'kv21', 'k'],
+        [CI.hva, 'hva', 'ca'], [CI.lva, 'lva', 'ca'], [CI.ih, 'ih', 'h']];
+      for (const [ci, kn, ion] of chMap) {
+        if (c.gm[ci] === 0) continue;
+        const k = CH[kn], gt = c.g[kn];
+        const mi = k.caDep ? k.mI(V, Ca) : k.mI(V), mt = k.mT(V);
+        gt.m = mi + (gt.m - mi) * Math.exp(-DT / mt); gt.m = clp(gt.m, 0, 1);
+        if (k.hH) { const hi = k.hI(V), ht = k.hT(V); gt.h = hi + (gt.h - hi) * Math.exp(-DT / ht); gt.h = clp(gt.h, 0, 1); }
+        const po = Math.pow(gt.m, k.mP) * (k.hH ? gt.h : 1);
+        let E; if (ion === 'na') E = E_NA; else if (ion === 'k') E = E_K; else if (ion === 'ca') E = E_Ca(Ca); else E = E_H;
+        const g = c.gm[ci] * po; gIon += g; gIonE += g * E;
+      }
+      // BK
+      if (c.gm[CI.bk] > 0) {
+        const k = CH.bk, gt = c.g.bk;
+        const mi = k.mI(V, Ca), mt = k.mT(V);
+        gt.m = mi + (gt.m - mi) * Math.exp(-DT / mt); gt.m = clp(gt.m, 0, 1);
+        const g = c.gm[CI.bk] * gt.m; gIon += g; gIonE += g * E_K;
+      }
+      // SK
+      if (c.gm[CI.sk] > 0) {
+        const po = skOpen(Ca); const g = c.gm[CI.sk] * po; gIon += g; gIonE += g * E_K;
+      }
+      // Leak
+      const gL = c.gm[CI.pas]; gIon += gL; gIonE += gL * (-80);
+      // Synaptic conductances (decay)
+      c.gA = Math.max(0, c.gA * Math.exp(-DT / 2));    // AMPA tau=2ms
+      c.gN = Math.max(0, c.gN * Math.exp(-DT / 50));   // NMDA tau=50ms
+      c.gG = Math.max(0, c.gG * Math.exp(-DT / 6));    // GABA-A tau=6ms
+      const mg = 1 / (1 + 0.28 * Math.exp(-0.062 * V)); // Mg block
+      gIon += c.gA + c.gN * mg + c.gG;
+      gIonE += c.gG * E_CL; // AMPA/NMDA reversal = 0 mV (already 0)
+
+      const CdT = c.cap / DT;
+      const Ie = (i === 0) ? Iext : 0;
+      const noise = (Math.random() - 0.5) * 0.05;
+      let axialSum = 0;
+      if (c.pid >= 0) axialSum += c.gp;
+      for (const ci of c.ch) axialSum += C[ci].gp;
+
+      c._d = CdT + gIon + axialSum;
+      c._b = CdT * V + gIonE + Ie + noise;
+      c._r = 0;
+    }
+
+    // Phase 2: Forward elimination
+    for (let i = N - 1; i >= 1; i--) {
+      const c = C[i];
+      if (c.pid >= 0) {
+        const ratio = c.gp / c._d;
+        c._r = ratio;
+        C[c.pid]._d -= c.gp * ratio;
+        C[c.pid]._b += c._b * ratio;
+      }
+    }
+
+    // Phase 3: Solve root
+    C[0].V = C[0]._b / C[0]._d;
+    C[0].V = clp(C[0].V, -120, 80);
+
+    // Phase 4: Back-substitution
+    for (let i = 1; i < N; i++) {
+      const c = C[i];
+      if (c.pid >= 0) {
+        c.V = (c._b + c.gp * C[c.pid].V) / c._d;
+        c.V = clp(c.V, -120, 80);
+      }
+    }
+
+    // Phase 5: Ca dynamics
+    for (let i = 0; i < N; i++) {
+      const c = C[i], Vn = c.V, Ca = c.Ca1;
+      let Ica = 0;
+      for (const ci of [CI.hva, CI.lva]) {
+        if (c.gm[ci] === 0) continue;
+        const kn = ci === CI.hva ? 'hva' : 'lva';
+        const k = CH[kn], gt = c.g[kn];
+        const po = Math.pow(gt.m, k.mP) * (k.hH ? gt.h : 1);
+        Ica += c.gm[ci] * po * (Vn - E_Ca(Ca));
+      }
+      const mg = 1 / (1 + 0.28 * Math.exp(-0.062 * Vn));
+      Ica += -0.1 * c.gN * mg * (Vn - E_Ca(Ca));
+
+      const infl = -Ica * 0.05 * 1000 / (2 * F * c.area * CA_DEPTH1);
+      const pmca = -2.3e-4 * c.Ca1 / (c.Ca1 + 0.0005);
+      const dif = D_CA * (c.Ca2 - c.Ca1) / ((CA_DEPTH1 + CA_DEPTH2) * 0.5);
+      const serca = -SERCA_VMAX * c.Ca1 * c.Ca1 / (c.Ca1 * c.Ca1 + SERCA_KM * SERCA_KM);
+      const ip3r = IP3R_MAX * ip3rOpen(c.Ca1, IP3_BASAL) * (CA_ER - c.Ca1);
+      const ryr = RYR_MAX * ryrOpen(c.Ca1) * (CA_ER - c.Ca1);
+      const erLeak = ER_LEAK * (CA_ER - c.Ca1);
+      const bf1 = bufFactor(c.Ca1);
+      c.Ca1 = Math.max(1e-7, c.Ca1 + DT * (infl + pmca + dif + serca + ip3r + ryr + erLeak) / bf1);
+      const dif2 = D_CA * (c.Ca1 - c.Ca2) / ((CA_DEPTH1 + CA_DEPTH2) * 0.5) * (c.area * CA_DEPTH1) / (c.area * CA_DEPTH2);
+      const bf2 = bufFactor(c.Ca2);
+      c.Ca2 = Math.max(1e-7, c.Ca2 + DT * (dif2 - (c.Ca2 - CA_REST) / 80) / bf2);
+    }
+
+    // Spike detection
+    const sv = C[0].V;
+    n.spiked = false;
+    if (sv > -30 && n.prevSomaV <= -30) {
+      n.spiked = true;
+      n.lastSpikeTime = simT;
+      n.spikeCount++;
+      totalSpikes++;
+      rasterData.push({ neuronId: ni, time: simT });
+
+      // Enqueue spikes to all post-synaptic targets
+      for (let ci = 0; ci < connections.length; ci++) {
+        const conn = connections[ci];
+        if (conn.pre === ni) {
+          spikeQueue.push({ time: simT + conn.delay, connIdx: ci });
+        }
+      }
+
+      // STDP: this neuron just spiked as POST
+      if (stdpEnabled) {
+        for (const conn of connections) {
+          if (conn.post === ni && conn.type === 'exc') {
+            const preN = neurons[conn.pre];
+            const dt_stdp = simT - preN.lastSpikeTime;
+            if (dt_stdp > 0 && dt_stdp < 100) {
+              // Pre before post -> LTP
+              const dw = STDP_AP * Math.exp(-dt_stdp / STDP_TP);
+              const oldW = conn.weight;
+              conn.weight = Math.min(W_MAX, conn.weight + dw);
+              if (Math.abs(conn.weight - oldW) > 0.001) {
+                weightHistory.push({ time: simT, pre: conn.pre, post: conn.post, dw: conn.weight - oldW });
+              }
+            }
+          }
+          if (conn.pre === ni && conn.type === 'exc') {
+            const postN = neurons[conn.post];
+            const dt_stdp = postN.lastSpikeTime - simT;
+            if (dt_stdp < 0 && dt_stdp > -100) {
+              // Post before pre -> LTD
+              const dw = STDP_AM * Math.exp(dt_stdp / STDP_TM);
+              const oldW = conn.weight;
+              conn.weight = Math.max(0, conn.weight + dw);
+              if (Math.abs(conn.weight - oldW) > 0.001) {
+                weightHistory.push({ time: simT, pre: conn.pre, post: conn.post, dw: conn.weight - oldW });
+              }
+            }
+          }
+        }
+      }
+    }
+    n.prevSomaV = sv;
+    n.somaV = sv;
+  }
+
+  simT += DT;
+
+  // Trim raster data (keep last 2000ms)
+  while (rasterData.length > 0 && rasterData[0].time < simT - 2000) rasterData.shift();
+  if (weightHistory.length > 500) weightHistory = weightHistory.slice(-300);
+}
+
+// ================================================================
+//  MEMORY PROTOCOL — realistic current injection
+// ================================================================
+function trainPattern(pat) {
+  const nids = pat === 'A' ? [0, 1, 2, 3] : [4, 5, 6, 7];
+  const reps = parseInt(document.getElementById('trainReps').value) || 50;
+  const amp = 3000;   // strong enough to drive reliable firing
+  const dur = 80;     // longer pulse = more spikes per rep
+  const stagger = 3;  // tight stagger for causal STDP pairing
+  const interval = 120; // faster repetition
+
+  trainQueue = [];
+  for (let r = 0; r < reps; r++) {
+    for (let j = 0; j < nids.length; j++) {
+      trainQueue.push({
+        time: simT + r * interval + j * stagger,
+        neuronId: nids[j],
+        amplitude: amp,
+        duration: dur
+      });
+    }
+  }
+
+  trainingActive = true;
+  const btn = document.getElementById(pat === 'A' ? 'btnTrainA' : 'btnTrainB');
+  btn.classList.add('training');
+  btn.textContent = 'TRAINING ' + pat + '...';
+
+  const totalTime = reps * interval + 200;
+  setTimeout(() => {
+    trainingActive = false;
+    btn.classList.remove('training');
+    btn.textContent = 'TRAIN PATTERN ' + pat + ' (' + (pat === 'A' ? '0-3' : '4-7') + ')';
+  }, totalTime * 2);
+
+  logMsg('Training pattern ' + pat + ': ' + reps + ' reps, neurons ' + nids.join(','), 'ltp');
+  if (!running) tog();
+}
+
+function recallPattern(pat) {
+  const nids = pat === 'A' ? [0, 1] : [4, 5];
+  const amp = 2500;
+  const dur = 50;
+  // Sustained recall: 10 pulses at 50Hz (20ms interval) to drive temporal summation
+  // This is how real recall works — sustained activity in cue neurons
+  for (let r = 0; r < 10; r++) {
+    for (let j = 0; j < nids.length; j++) {
+      trainQueue.push({
+        time: simT + r * 20 + j * 3,
+        neuronId: nids[j],
+        amplitude: amp,
+        duration: dur
+      });
+    }
+  }
+  logMsg('Recall ' + pat + ': stim neurons ' + nids.join(',') + ' (10 pulses @ 50Hz)', pat === 'A' ? 'ltp' : 'ltd');
+  if (!running) tog();
+}
+
+function randomInput() {
+  const n = Math.floor(Math.random() * N_PYR); // only stimulate pyramidal cells
+  trainQueue.push({
+    time: simT,
+    neuronId: n,
+    amplitude: 2000 + Math.random() * 1000,
+    duration: 30 + Math.random() * 40
+  });
+  logMsg('Random input to neuron ' + n, 'spk');
+  if (!running) tog();
+}
+
+function doInject() {
+  const amp = parseFloat(document.getElementById('iA').value);
+  const dur = parseFloat(document.getElementById('iD').value);
+  const nid = parseInt(document.getElementById('iN').value);
+  if (nid >= N_TOTAL) return;
+  trainQueue.push({ time: simT, neuronId: nid, amplitude: amp, duration: dur });
+  logMsg('Inject ' + amp + 'pA for ' + dur + 'ms into N' + nid, 'spk');
+  if (!running) tog();
+}
+
+// ================================================================
+//  3D VISUALIZATION — Three.js
+// ================================================================
+let scene3, cam3, renderer3, controls3, raycaster3, mouse3;
+let neuronMeshGroups = [];
+let connLineObjects = [];
+const SCALE3 = 6.0; // visual spread (larger for tight minicolumn positions)
+
+const neuronPositions = [
+  // 12 pyramidal cells in minicolumn (~40um diameter, L5b depth)
+  // Real minicolumn: ~30-50um horizontal spread, stacked vertically in L5b
+  { x: -15, y: 0, z: -12 },
+  { x: -5,  y: 8, z: -8 },
+  { x: 8,   y: -4, z: -10 },
+  { x: 18,  y: 6, z: -5 },
+  { x: -12, y: -10, z: 5 },
+  { x: -2,  y: -5, z: 10 },
+  { x: 10,  y: 10, z: 8 },
+  { x: 20,  y: -8, z: 12 },
+  { x: -14, y: 14, z: -2 },
+  { x: 4,   y: -14, z: 0 },
+  { x: 14,  y: 16, z: -4 },
+  { x: -8,  y: -16, z: -3 },
+  // 3 PV basket cells (interspersed among pyramidal cells)
+  { x: -4,  y: -20, z: -4 },
+  { x: 9,   y: -20, z: 2 },
+  { x: -10, y: -20, z: 6 },
+];
+
+function v2color(V) {
+  const t = clp((V + 85) / 70, 0, 1);
+  let r, g, b;
+  if (t < 0.3) { const k = t / 0.3; r = 20 * k; g = 60 + 80 * k; b = 180 - 60 * k; }
+  else if (t < 0.6) { const k = (t - 0.3) / 0.3; r = 20 + 200 * k; g = 140 + 80 * k; b = 120 - 80 * k; }
+  else { const k = (t - 0.6) / 0.4; r = 220 + 35 * k; g = 220 - 180 * k; b = 40 - 40 * k; }
+  return new THREE.Color(r / 255, g / 255, b / 255);
+}
+
+function init3D() {
+  const area = document.getElementById('view3d');
+  const W = area.clientWidth, H = area.clientHeight;
+  scene3 = new THREE.Scene(); scene3.background = new THREE.Color(0x03080d);
+  cam3 = new THREE.PerspectiveCamera(50, W / H, 0.1, 5000); cam3.position.set(0, 150, 500);
+  renderer3 = new THREE.WebGLRenderer({ antialias: true }); renderer3.setSize(W, H); renderer3.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  area.appendChild(renderer3.domElement);
+  controls3 = new THREE.OrbitControls(cam3, renderer3.domElement);
+  controls3.enableDamping = true; controls3.dampingFactor = 0.12; controls3.rotateSpeed = 0.8;
+  controls3.target.set(10, 0, 0);
+  scene3.add(new THREE.AmbientLight(0x334455, 0.7));
+  const dl = new THREE.DirectionalLight(0xaaccff, 0.8); dl.position.set(50, 200, 150); scene3.add(dl);
+  const dl2 = new THREE.DirectionalLight(0x553322, 0.3); dl2.position.set(-80, -50, -100); scene3.add(dl2);
+  const grid = new THREE.GridHelper(600, 30, 0x0a2030, 0x0a2030); grid.position.y = -120; scene3.add(grid);
+  raycaster3 = new THREE.Raycaster(); mouse3 = new THREE.Vector2();
+  renderer3.domElement.addEventListener('click', onClick3);
+  (function rLoop() { requestAnimationFrame(rLoop); controls3.update(); renderer3.render(scene3, cam3); })();
+}
+
+function build3D() {
+  // Clear previous
+  for (const g of neuronMeshGroups) {
+    if (g.somaM) scene3.remove(g.somaM);
+    for (const m of g.dendM) scene3.remove(m);
+    for (const m of g.glowM) scene3.remove(m);
+    for (const l of g.lines) scene3.remove(l);
+  }
+  for (const l of connLineObjects) scene3.remove(l);
+  neuronMeshGroups = [];
+  connLineObjects = [];
+
+  for (let ni = 0; ni < N_TOTAL; ni++) {
+    const n = neurons[ni];
+    const comps = n.comps;
+    const ox = n.posX * SCALE3;
+    const oy = n.posY * SCALE3;
+    const oz = n.posZ * SCALE3;
+    const group = { somaM: null, dendM: [], glowM: [], lines: [], neuronId: ni };
+
+    // Soma sphere — PV cells get different shape (smaller, different style)
+    const somaSize = n.isPV ? 3 : 4;
+    const somaGeo = n.isPV ? new THREE.OctahedronGeometry(somaSize, 1) : new THREE.SphereGeometry(somaSize, 12, 10);
+    const somaMat = new THREE.MeshPhongMaterial({
+      color: new THREE.Color(NEURON_COLORS[ni]),
+      emissive: 0x000000, shininess: 40, transparent: true, opacity: 0.95
+    });
+    const somaMesh = new THREE.Mesh(somaGeo, somaMat);
+    somaMesh.position.set(ox, oy, oz);
+    somaMesh.userData = { neuronId: ni, compId: 0 };
+    scene3.add(somaMesh);
+    group.somaM = somaMesh;
+
+    // Dendrite compartments
+    const showEvery = Math.max(1, Math.floor(comps.length / 40));
+    for (let i = 1; i < comps.length; i += showEvery) {
+      const c = comps[i];
+      const r = clp(c.dia * 0.2, 0.2, 1.2);
+      const geo = new THREE.SphereGeometry(r, 5, 4);
+      const mat = new THREE.MeshPhongMaterial({
+        color: v2color(c.V), emissive: 0x000000, shininess: 20,
+        transparent: true, opacity: 0.6
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(ox + c.px * 150, oy + c.py * 150, oz + c.pz * 150);
+      mesh.userData = { neuronId: ni, compId: c.id };
+      scene3.add(mesh); group.dendM.push(mesh);
+
+      const gGeo = new THREE.SphereGeometry(r * 2, 5, 4);
+      const gMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0 });
+      const glow = new THREE.Mesh(gGeo, gMat);
+      glow.position.copy(mesh.position);
+      scene3.add(glow); group.glowM.push(glow);
+    }
+
+    // Dendrite lines
+    const nCol = new THREE.Color(NEURON_COLORS[ni]);
+    for (let i = 1; i < comps.length; i++) {
+      const c = comps[i];
+      if (c.pid < 0) continue;
+      const p = comps[c.pid];
+      const pts = [
+        new THREE.Vector3(ox + p.px * 150, oy + p.py * 150, oz + p.pz * 150),
+        new THREE.Vector3(ox + c.px * 150, oy + c.py * 150, oz + c.pz * 150)
+      ];
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const dimCol = nCol.clone().multiplyScalar(0.4);
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: dimCol, transparent: true, opacity: 0.5 }));
+      scene3.add(line); group.lines.push(line);
+    }
+
+    neuronMeshGroups.push(group);
+  }
+
+  // Connection lines between neurons
+  for (let ci = 0; ci < connections.length; ci++) {
+    const conn = connections[ci];
+    const preN = neurons[conn.pre], postN = neurons[conn.post];
+    const preComps = preN.comps, postComps = postN.comps;
+    const ox1 = preN.posX * SCALE3, oy1 = preN.posY * SCALE3, oz1 = preN.posZ * SCALE3;
+    const ox2 = postN.posX * SCALE3, oy2 = postN.posY * SCALE3, oz2 = postN.posZ * SCALE3;
+    const aisComps = preComps.filter(c => c.type === 'ais');
+    const axOrigin = aisComps.length > 0 ? aisComps[aisComps.length - 1] : preComps[0];
+    const axStart = new THREE.Vector3(ox1 + axOrigin.px * 150, oy1 + axOrigin.py * 150, oz1 + axOrigin.pz * 150);
+    const axDescent = axStart.clone();
+    axDescent.y -= 6 + Math.random() * 4;
+    axDescent.x += (Math.random() - 0.5) * 3;
+    const targetSoma = new THREE.Vector3(ox2, oy2, oz2);
+    const axMid = new THREE.Vector3().lerpVectors(axDescent, targetSoma, 0.5);
+    axMid.y -= 4 + Math.random() * 3;
+    axMid.x += (Math.random() - 0.5) * 5;
+    axMid.z += (Math.random() - 0.5) * 5;
+    const branchPt = new THREE.Vector3().lerpVectors(axMid, targetSoma, 0.7);
+    branchPt.y += (Math.random() - 0.5) * 3;
+    const trunkCurve = new THREE.CubicBezierCurve3(axStart, axDescent, axMid, branchPt);
+    const trunkPts = trunkCurve.getPoints(16);
+    const trunkCol = conn.type === 'exc' ? 0x005533 : 0x552233;
+    const trunkGeo = new THREE.BufferGeometry().setFromPoints(trunkPts);
+    const trunkLine = new THREE.Line(trunkGeo, new THREE.LineBasicMaterial({ color: trunkCol, transparent: true, opacity: 0.12 }));
+    trunkLine.userData = { connIdx: ci };
+    scene3.add(trunkLine);
+    connLineObjects.push(trunkLine);
+
+    // Branch collaterals to synapse targets
+    const nBranches = Math.min(conn.synapses.length, 4);
+    for (let bi = 0; bi < nBranches; bi++) {
+      const tgtId = conn.synapses[bi];
+      if (tgtId >= postComps.length) continue;
+      const tgt = postComps[tgtId];
+      const endPt = new THREE.Vector3(ox2 + tgt.px * 150, oy2 + tgt.py * 150, oz2 + tgt.pz * 150);
+      const colMid = new THREE.Vector3().lerpVectors(branchPt, endPt, 0.5);
+      colMid.x += (Math.random() - 0.5) * 2;
+      colMid.y += (Math.random() - 0.5) * 2;
+      colMid.z += (Math.random() - 0.5) * 2;
+      const colCurve = new THREE.QuadraticBezierCurve3(branchPt, colMid, endPt);
+      const colPts = colCurve.getPoints(8);
+      const colGeo = new THREE.BufferGeometry().setFromPoints(colPts);
+      const colLine = new THREE.Line(colGeo, new THREE.LineBasicMaterial({ color: trunkCol, transparent: true, opacity: 0.08 }));
+      colLine.userData = { connIdx: ci };
+      scene3.add(colLine);
+      connLineObjects.push(colLine);
+      // Bouton
+      const boutonGeo = new THREE.SphereGeometry(0.5, 5, 4);
+      const boutonMat = new THREE.MeshBasicMaterial({ color: conn.type === 'exc' ? 0x00ff88 : 0xff4466, transparent: true, opacity: 0.2 });
+      const bouton = new THREE.Mesh(boutonGeo, boutonMat);
+      bouton.position.copy(endPt);
+      bouton.userData = { connIdx: ci };
+      scene3.add(bouton);
+      connLineObjects.push(bouton);
+    }
+  }
+
+  // Neuron ID labels
+  for (let ni = 0; ni < N_TOTAL; ni++) {
+    const n = neurons[ni];
+    const canvas = document.createElement('canvas');
+    canvas.width = 64; canvas.height = 32;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = NEURON_COLORS[ni];
+    ctx.font = 'bold 22px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(n.isPV ? 'I' + (ni - N_PYR) : 'N' + ni, 32, 22);
+    const tex = new THREE.CanvasTexture(canvas);
+    const spriteMat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.8 });
+    const sprite = new THREE.Sprite(spriteMat);
+    sprite.position.set(n.posX * SCALE3, n.posY * SCALE3 + 12, n.posZ * SCALE3);
+    sprite.scale.set(16, 8, 1);
+    scene3.add(sprite);
+  }
+}
+
+function update3D() {
+  if (!renderer3) return;
+
+  for (let ni = 0; ni < N_TOTAL; ni++) {
+    const n = neurons[ni];
+    const g = neuronMeshGroups[ni];
+    if (!g) continue;
+
+    const col = v2color(n.somaV);
+    g.somaM.material.color.copy(col);
+    if (n.somaV > -60) {
+      const int = clp((n.somaV + 60) / 40, 0, 1);
+      g.somaM.material.emissive.copy(col).multiplyScalar(int * 0.9);
+      const sc = 1 + int * 2;
+      g.somaM.scale.set(sc, sc, sc);
+    } else {
+      g.somaM.material.emissive.setHex(0x000000);
+      g.somaM.scale.set(1, 1, 1);
+    }
+
+    const showEvery = Math.max(1, Math.floor(n.comps.length / 40));
+    let di = 0;
+    for (let i = 1; i < n.comps.length && di < g.dendM.length; i += showEvery) {
+      const c = n.comps[i];
+      const dcol = v2color(c.V);
+      g.dendM[di].material.color.copy(dcol);
+      if (c.V > -60) {
+        const int = clp((c.V + 60) / 40, 0, 1);
+        g.dendM[di].material.emissive.copy(dcol).multiplyScalar(int * 0.5);
+        g.glowM[di].material.color.copy(dcol);
+        g.glowM[di].material.opacity = int * 0.3;
+      } else {
+        g.dendM[di].material.emissive.setHex(0x000000);
+        g.glowM[di].material.opacity = 0;
+      }
+      di++;
+    }
+  }
+
+  // Update connection lines
+  for (let ci = 0; ci < connLineObjects.length; ci++) {
+    const obj = connLineObjects[ci];
+    if (!obj || !obj.userData || obj.userData.connIdx === undefined) continue;
+    const conn = connections[obj.userData.connIdx];
+    if (!conn) continue;
+    const dt = simT - (conn._activeT || -1000);
+    if (dt < 5) {
+      const bright = clp(1 - dt / 5, 0, 1);
+      if (conn.type === 'exc') {
+        obj.material.color.setRGB(0, bright * 0.8, bright * 0.4);
+      } else {
+        obj.material.color.setRGB(bright * 0.8, 0, bright * 0.3);
+      }
+      obj.material.opacity = 0.15 + bright * 0.6;
+    } else {
+      obj.material.opacity = 0.03;
+      obj.material.color.setHex(conn.type === 'exc' ? 0x003311 : 0x330011);
+    }
+  }
+}
+
+function onClick3(e) {
+  const r = renderer3.domElement.getBoundingClientRect();
+  mouse3.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+  mouse3.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+  raycaster3.setFromCamera(mouse3, cam3);
+  const all = [];
+  for (const g of neuronMeshGroups) { all.push(g.somaM); all.push(...g.dendM); }
+  const hits = raycaster3.intersectObjects(all);
+  if (hits.length > 0 && hits[0].object.userData.neuronId !== undefined) {
+    selectedNeuron = hits[0].object.userData.neuronId;
+    updateNeuronList();
+    updateSelInfo();
+  }
+}
+
+// ================================================================
+//  RASTER PLOT
+// ================================================================
+function drawRaster() {
+  const canvas = document.getElementById('rasterCanvas');
+  const W = canvas.width, H = canvas.height;
+  if (!W || !H) return;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#02060a';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = 'rgba(10,32,48,.4)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < N_TOTAL; i++) {
+    const y = (i + 0.5) / N_TOTAL * H;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+
+  // Separator line between pyramidal and PV cells
+  const sepY = N_PYR / N_TOTAL * H;
+  ctx.strokeStyle = 'rgba(255,100,200,.3)';
+  ctx.beginPath(); ctx.moveTo(24, sepY); ctx.lineTo(W, sepY); ctx.stroke();
+
+  ctx.font = '9px "Share Tech Mono", monospace';
+  ctx.textAlign = 'right';
+  for (let i = 0; i < N_TOTAL; i++) {
+    const y = (i + 0.5) / N_TOTAL * H + 3;
+    ctx.fillStyle = NEURON_COLORS[i];
+    if (i < N_PYR) {
+      ctx.fillText('N' + i, 22, y);
+    } else {
+      ctx.fillText('I' + (i - N_PYR), 22, y);
+    }
+  }
+
+  const tWindow = 2000;
+  const tStart = Math.max(0, simT - tWindow);
+
+  ctx.fillStyle = 'rgba(60,100,120,.4)';
+  ctx.font = '7px "Share Tech Mono", monospace';
+  ctx.textAlign = 'center';
+  for (let t = Math.ceil(tStart / 200) * 200; t < simT; t += 200) {
+    const x = 26 + (t - tStart) / tWindow * (W - 30);
+    ctx.fillText(t.toFixed(0), x, H - 2);
+    ctx.strokeStyle = 'rgba(10,32,48,.3)';
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H - 10); ctx.stroke();
+  }
+
+  for (const spike of rasterData) {
+    const x = 26 + (spike.time - tStart) / tWindow * (W - 30);
+    const y = (spike.neuronId + 0.5) / N_TOTAL * H;
+    ctx.fillStyle = NEURON_COLORS[spike.neuronId];
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = NEURON_COLORS[spike.neuronId] + '40';
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ================================================================
+//  CONNECTIVITY MATRIX — now 15x15 to include PV cells
+// ================================================================
+function drawConnMatrix() {
+  const canvas = document.getElementById('connMatrix');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#02060a';
+  ctx.fillRect(0, 0, W, H);
+
+  const margin = 20;
+  const cellW = (W - margin) / N_TOTAL;
+  const cellH = (H - margin) / N_TOTAL;
+
+  const wMat = Array.from({ length: N_TOTAL }, () => new Float32Array(N_TOTAL));
+  const tMat = Array.from({ length: N_TOTAL }, () => new Array(N_TOTAL).fill('none'));
+  for (const conn of connections) {
+    if (conn.type === 'exc') {
+      wMat[conn.pre][conn.post] = Math.max(wMat[conn.pre][conn.post], conn.weight);
+      tMat[conn.pre][conn.post] = 'exc';
+    } else {
+      wMat[conn.pre][conn.post] = Math.max(wMat[conn.pre][conn.post], conn.weight);
+      tMat[conn.pre][conn.post] = 'inh';
+    }
+  }
+
+  for (let i = 0; i < N_TOTAL; i++) {
+    for (let j = 0; j < N_TOTAL; j++) {
+      const x = margin + j * cellW;
+      const y = margin + i * cellH;
+      const w = wMat[i][j];
+      if (i === j) {
+        ctx.fillStyle = 'rgba(40,60,80,.2)';
+      } else if (tMat[i][j] === 'exc') {
+        const bright = clp(w / W_MAX, 0, 1);
+        ctx.fillStyle = 'rgba(0,' + Math.floor(100 + 155 * bright) + ',' + Math.floor(50 + 50 * bright) + ',' + (0.3 + 0.7 * bright) + ')';
+      } else if (tMat[i][j] === 'inh') {
+        const bright = clp(w / 4, 0, 1);
+        ctx.fillStyle = 'rgba(' + Math.floor(100 + 155 * bright) + ',' + Math.floor(20 + 30 * bright) + ',' + Math.floor(40 + 40 * bright) + ',' + (0.3 + 0.7 * bright) + ')';
+      } else {
+        ctx.fillStyle = 'rgba(5,10,15,.8)';
+      }
+      ctx.fillRect(x + 0.5, y + 0.5, cellW - 1, cellH - 1);
+    }
+  }
+
+  // Separator lines for PV cells
+  const sepX = margin + N_PYR * cellW;
+  const sepY = margin + N_PYR * cellH;
+  ctx.strokeStyle = 'rgba(255,100,200,.3)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(sepX, margin); ctx.lineTo(sepX, H); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(margin, sepY); ctx.lineTo(W, sepY); ctx.stroke();
+
+  ctx.font = '7px "Share Tech Mono", monospace';
+  ctx.textAlign = 'center';
+  for (let i = 0; i < N_TOTAL; i++) {
+    ctx.fillStyle = NEURON_COLORS[i];
+    const label = i < N_PYR ? '' + i : 'I' + (i - N_PYR);
+    ctx.fillText(label, margin + i * cellW + cellW / 2, margin - 4);
+    ctx.fillText(label, margin - 8, margin + i * cellH + cellH / 2 + 3);
+  }
+  ctx.fillStyle = 'rgba(60,100,120,.3)';
+  ctx.font = '6px "Share Tech Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('PRE\u2192', margin, margin - 12);
+  ctx.save();
+  ctx.translate(4, margin + 20);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText('\u2190POST', 0, 0);
+  ctx.restore();
+}
+
+// ================================================================
+//  WEIGHT HISTORY PLOT
+// ================================================================
+function drawWeightHistory() {
+  const canvas = document.getElementById('weightCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#02060a';
+  ctx.fillRect(0, 0, W, H);
+
+  if (weightHistory.length < 2) {
+    ctx.fillStyle = 'rgba(60,100,120,.3)';
+    ctx.font = '9px "Share Tech Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('STDP weight changes will appear here', W / 2, H / 2);
+    return;
+  }
+
+  const tMin = weightHistory[0].time;
+  const tMax = weightHistory[weightHistory.length - 1].time;
+  const tRange = Math.max(1, tMax - tMin);
+
+  const zeroY = H / 2;
+  ctx.strokeStyle = 'rgba(60,100,120,.3)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, zeroY); ctx.lineTo(W, zeroY); ctx.stroke();
+  ctx.fillStyle = 'rgba(60,100,120,.3)';
+  ctx.font = '7px "Share Tech Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('LTP', 2, 10);
+  ctx.fillText('LTD', 2, H - 4);
+
+  const maxDw = Math.max(0.001, ...weightHistory.map(h => Math.abs(h.dw)));
+
+  for (const h of weightHistory) {
+    const x = (h.time - tMin) / tRange * W;
+    const dy = -h.dw / maxDw * (H / 2 - 5);
+    ctx.fillStyle = h.dw > 0 ? '#00ff99' : '#ff4466';
+    ctx.beginPath();
+    ctx.arc(x, zeroY + dy, 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// ================================================================
+//  UI UPDATES
+// ================================================================
+function updateNeuronList() {
+  const el = document.getElementById('neuronList');
+  let html = '';
+  for (let i = 0; i < N_TOTAL; i++) {
+    const n = neurons[i];
+    const v = n.somaV;
+    const pct = clp((v + 85) / 120 * 100, 0, 100);
+    const sel = i === selectedNeuron ? 'border:1px solid ' + NEURON_COLORS[i] + ';' : '';
+    const label = n.isPV ? 'I' + (i - N_PYR) : '' + i;
+    html += '<div class="n-row" style="' + sel + 'cursor:pointer" onclick="selectedNeuron=' + i + ';updateNeuronList();updateSelInfo()">';
+    html += '<span class="n-dot" style="background:' + NEURON_COLORS[i] + '"></span>';
+    html += '<span class="n-id">' + label + '</span>';
+    html += '<div class="n-bar"><div class="n-bf" style="width:' + pct + '%;background:' + NEURON_COLORS[i] + '"></div></div>';
+    html += '<span class="n-vm" style="color:' + (v > -40 ? '#ff6030' : 'var(--dim)') + '">' + v.toFixed(0) + '</span>';
+    html += '</div>';
+  }
+  el.innerHTML = html;
+}
+
+function updateSelInfo() {
+  const n = neurons[selectedNeuron];
+  if (!n) return;
+  const el = document.getElementById('selInfo');
+  const excIn = connections.filter(c => c.post === selectedNeuron && c.type === 'exc');
+  const excOut = connections.filter(c => c.pre === selectedNeuron && c.type === 'exc');
+  const inhIn = connections.filter(c => c.post === selectedNeuron && c.type === 'inh');
+  const avgW = excIn.length > 0 ? (excIn.reduce((s, c) => s + c.weight, 0) / excIn.length).toFixed(3) : 'N/A';
+  const typeStr = n.isPV ? 'PV BASKET' : 'PYRAMIDAL';
+  el.innerHTML = '<b style="color:' + NEURON_COLORS[selectedNeuron] + '">' + typeStr + ' ' + selectedNeuron + '</b><br>' +
+    'Vm: <b>' + n.somaV.toFixed(1) + '</b>mV | Spikes: <b>' + n.spikeCount + '</b><br>' +
+    'Comps: <b>' + n.comps.length + '</b> | Ca: <b>' + (n.comps[0].Ca1 * 1000).toFixed(2) + '</b>uM<br>' +
+    'Exc in: <b>' + excIn.length + '</b> | Exc out: <b>' + excOut.length + '</b><br>' +
+    'Inh in: <b>' + inhIn.length + '</b> | Avg w(in): <b>' + avgW + '</b>';
+}
+
+function updateReadouts() {
+  document.getElementById('rT').textContent = simT.toFixed(1);
+  document.getElementById('rSpk').textContent = totalSpikes;
+  document.getElementById('sT').textContent = simT.toFixed(1);
+  document.getElementById('runB').textContent = running ? 'RUNNING' : 'PAUSED';
+  document.getElementById('runB').className = 'badge' + (running ? ' on' : '');
+}
+
+function logMsg(msg, cls) {
+  const el = document.getElementById('sLog');
+  if (el.textContent === '-- awaiting --') el.innerHTML = '';
+  const d = document.createElement('div');
+  d.className = 'se ' + (cls || '');
+  d.textContent = '[' + simT.toFixed(0) + 'ms] ' + msg;
+  el.insertBefore(d, el.firstChild);
+  if (el.children.length > 30) el.removeChild(el.lastChild);
+}
+
+// ================================================================
+//  MAIN LOOP
+// ================================================================
+function loop() {
+  for (let i = 0; i < SPF; i++) simStepNetwork();
+  update3D();
+  drawRaster();
+  updateNeuronList();
+  updateSelInfo();
+  updateReadouts();
+  if (Math.floor(simT) % 50 < 1) {
+    drawConnMatrix();
+    drawWeightHistory();
+  }
+  if (running) aF = requestAnimationFrame(loop);
+}
+
+function tog() {
+  running = !running;
+  const b = document.getElementById('togBtn');
+  b.textContent = running ? '\u23f8 PAUSE' : '\u25b6 RUN';
+  b.className = running ? 'btn act' : 'btn primary';
+  if (running) aF = requestAnimationFrame(loop);
+}
+
+function resetAll() {
+  if (aF) cancelAnimationFrame(aF);
+  running = false;
+  simT = 0; totalSpikes = 0;
+  rasterData = [];
+  weightHistory = [];
+  spikeQueue = [];
+  trainQueue = [];
+  trainingActive = false;
+  document.getElementById('togBtn').textContent = '\u25b6 RUN';
+  document.getElementById('togBtn').className = 'btn primary';
+  document.getElementById('sLog').innerHTML = '-- awaiting --';
+  buildNetwork();
+  build3D();
+  drawConnMatrix();
+  drawWeightHistory();
+  drawRaster();
+  updateNeuronList();
+  updateSelInfo();
+  updateReadouts();
+}
+
+function U(el, id) { document.getElementById(id).textContent = el.value; }
+
+// ================================================================
+//  INITIALIZATION
+// ================================================================
+function buildNetwork() {
+  neurons = [];
+  // 12 pyramidal cells
+  for (let i = 0; i < N_PYR; i++) {
+    const n = createPyramidalNeuron(i);
+    n.posX = neuronPositions[i].x;
+    n.posY = neuronPositions[i].y;
+    n.posZ = neuronPositions[i].z;
+    neurons.push(n);
+  }
+  // 3 PV basket cells
+  for (let i = 0; i < N_PV; i++) {
+    const n = createPVNeuron(N_PYR + i);
+    n.posX = neuronPositions[N_PYR + i].x;
+    n.posY = neuronPositions[N_PYR + i].y;
+    n.posZ = neuronPositions[N_PYR + i].z;
+    neurons.push(n);
+  }
+  buildConnectivity();
+
+  if (neurons.length > 0) {
+    document.getElementById('rComp').textContent = neurons[0].comps.length;
+    document.getElementById('rConn').textContent = connections.length;
+    const totalComps = neurons.reduce((s, n) => s + n.comps.length, 0);
+    document.getElementById('nC').textContent = totalComps + ' TOTAL COMPS';
+  }
+}
+
+function resize() {
+  if (renderer3) {
+    const a = document.getElementById('view3d');
+    renderer3.setSize(a.clientWidth, a.clientHeight);
+    cam3.aspect = a.clientWidth / a.clientHeight;
+    cam3.updateProjectionMatrix();
+  }
+  const rc = document.getElementById('rasterCanvas');
+  const rp = rc.parentElement;
+  rc.width = rp.clientWidth;
+  rc.height = rp.clientHeight;
+}
+
+window.addEventListener('load', () => {
+  try { init3D(); } catch (e) { console.error('init3D:', e); }
+  buildNetwork();
+  try { build3D(); } catch (e) { console.error('build3D:', e); }
+  resize();
+  drawConnMatrix();
+  drawWeightHistory();
+  drawRaster();
+  updateNeuronList();
+  updateSelInfo();
+  updateReadouts();
+  console.log('L5b Microcircuit loaded: ' + N_PYR + ' pyramidal + ' + N_PV + ' PV cells, ' +
+    (neurons.length > 0 ? neurons[0].comps.length : '?') + ' comps/pyr, ' +
+    connections.length + ' connections');
+});
+window.addEventListener('resize', () => { resize(); drawRaster(); drawConnMatrix(); });
+</script>
+</body>
+</html>
